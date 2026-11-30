@@ -18,7 +18,7 @@ from .views import (
     ProductEventViewSet,
 )
 from .pro_views import ProViewSet
-from .assistant_views import AssistantViewSet
+from .assistant_views import AssistantImageSearchViewSet, AssistantViewSet
 
 urlpatterns = [
     path(
@@ -280,6 +280,8 @@ urlpatterns = [
     path("pro/orders/<int:pk>/unlink/", ProViewSet.as_view({"post": "order_unlink"}), name="pro_order_unlink"),
     # AI assistant (apps/service/assistant/); public, the WebSocket is ws/assistant/ (apps/service/routing.py)
     path("assistant/chat/", AssistantViewSet.as_view({"post": "chat"}), name="assistant_chat"),
+    path("assistant/image-search/", AssistantImageSearchViewSet.as_view({"post": "image_search"}),
+         name="assistant_image_search"),
     path("assistant/conversations/<int:pk>/", AssistantViewSet.as_view({"get": "conversation"}),
          name="assistant_conversation"),
 ]

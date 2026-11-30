@@ -178,8 +178,8 @@ eting (uzilish paytida yozilayotgan javob baribir saqlanadi va tarixda chiqadi).
   "result": {
     "conversation_id": 15,
     "messages": [
-      { "id": 341, "role": "user", "text": "perforator kerak", "pii_masked": false, "operator": false, "created_at": "2026-11-09T12:00:00", "products": [], "sources": [] },
-      { "id": 342, "role": "assistant", "text": "...", "pii_masked": false, "operator": true, "created_at": "2026-11-09T12:00:04", "products": [ ... ], "sources": [] }
+      { "id": 341, "role": "user", "text": "perforator kerak", "pii_masked": false, "operator": false, "from_image": false, "created_at": "2026-11-09T12:00:00", "products": [], "sources": [] },
+      { "id": 342, "role": "assistant", "text": "...", "pii_masked": false, "operator": true, "from_image": false, "created_at": "2026-11-09T12:00:04", "products": [ ... ], "sources": [] }
     ]
   },
   "ok": true
@@ -188,7 +188,94 @@ eting (uzilish paytida yozilayotgan javob baribir saqlanadi va tarixda chiqadi).
 
 Eskisidan yangisiga qarab, javob berilmagan xabarlarsiz. Boshqa mijoz yoki qurilmaning suhbati → `404`
 (`error_code` 4). Tarixni ochganda ham har xabarning `operator` va `pii_masked` maydonlari bo'yicha tugma va
-ogohlantirishni ko'rsating.
+ogohlantirishni ko'rsating. `from_image: true` = chatga yuborilgan rasm bo'yicha qidiruv (pastga qarang): mijoz
+xabari rasmning o'rniga «Rasm: <aniqlangan tovar>» matni bilan saqlanadi (rasm saqlanmaydi) — uni foto belgisi bilan
+ko'rsating.
+
+## POST assistant/image-search/ (rasm orqali qidiruv)
+
+Qidiruvdagi kamera tugmasi ham, chatga rasm biriktirish ham shu endpoint'ni chaqiradi. AI rasmdagi tovarni
+tasvirlaydi (tur, brend, yozuv, o'lcham), keyin katalogdan chatdagi qidiruv bilan izlanadi. Server'da
+`ASSISTANT_IMAGE_SEARCH_ENABLED=0` (default) bo'lsa, `41` qaytadi.
+
+**Chatdan yuborilgan rasm** (`source=chat`): natija chat suhbatiga ikki xabar bo'lib yoziladi — mijozniki
+(«Rasm: Nam bardoshli gipsokarton Knauf 12,5 mm (Knauf, ГКЛВ). <izoh>», `from_image: true`) va javob (`reply` +
+kartochkalar). Javobdagi `conversation_id` bilan keyingi matnli savol (`assistant/chat/`, «shundan 20 ta kerak»)
+shu tovar va ko'rsatilgan kartochkalarni biladi. `conversation_id` yuborilmasa yoki boshqa mijozniki bo'lsa — yangi
+suhbat ochiladi. Qidiruvdagi kamera tugmasi (`source=search`, default) suhbatga hech narsa yozmaydi.
+
+**Limit**: rasm qidiruvining o'z kunlik hisoblagichi bor — mijoz yoki mehmon uchun kuniga 20 ta (server sozlamasi),
+chat limitiga ta'sir qilmaydi va chat ham unga ta'sir qilmaydi. Faqat AI'ga yetib borgan rasm sanaladi (yaroqsiz
+fayl sanalmaydi). Daqiqalik limit yo'q. Mehmon `X-Device-Id` bo'yicha ajratiladi (chatdagi kabi) — Telegram web app
+ham doim bir xil `X-Device-Id` yuborsin.
+
+`multipart/form-data`:
+
+| Maydon | Turi | Majburiy | Izoh |
+|---|---|---|---|
+| `image` | fayl | ha | JPEG, PNG, WEBP, HEIC, HEIF; ≤ 10 MB; kichik tomoni ≥ 200 px. Turi fayl nomidan emas, ichidagi baytlardan aniqlanadi |
+| `ui_language` | `uz-latn` / `uz-cyrl` / `ru` | ha | javob matni tili |
+| `channel` | `web` / `app` / `telegram` | ha | |
+| `source` | `search` / `chat` | yo'q | default `search` (kamera tugmasi); `chat` = rasm chatga biriktirildi, natija suhbatga yoziladi |
+| `conversation_id` | son | yo'q | `source=chat` da — `assistant/chat/` javobidagi `conversation_id` (ТЗ'dagi `session_id` o'rniga, chat bilan bir xil nom) |
+| `note` | matn, ≤ 200 belgi | yo'q | mijozning izohi |
+| `limit` | 1–12 | yo'q | nechta tovar qaytadi, default 5 (chatda 5, qidiruv sahifasida 12 gacha) |
+
+Rasm hech qayerda saqlanmaydi: server uni xotirada ochadi, EXIF / GPS va boshqa metadata'ni o'chirib, uzun tomoni
+1024 px li JPEG qilib qayta kodlaydi va AI'ga faqat shu nusxa ketadi. Telefon rasmi burilgan bo'lsa, server o'zi
+to'g'rilaydi — ilovada kichraytirish yoki burish shart emas, lekin trafik uchun yuborishdan oldin uzun tomonini
+~2000 px gacha kichraytirish mumkin.
+
+Javob:
+
+```json
+{
+  "result": {
+    "request_id": "img_7f3a0c2d9e1b4a55",
+    "status": "ok",
+    "recognized": {
+      "title": "Nam bardoshli gipsokarton Knauf 12,5 mm",
+      "product_type": "nam bardoshli gipsokarton",
+      "brand": "Knauf",
+      "article_or_model": "ГКЛВ",
+      "visible_text": ["KNAUF", "ГКЛВ", "12,5"],
+      "attributes": {"qalinlik": "12.5 mm"},
+      "confidence": "high"
+    },
+    "products": [
+      { "id": 10873, "name": "...", "price": 89000, "...": "...", "stock_status": "check", "match": "exact" },
+      { "id": 7778, "name": "...", "...": "...", "stock_status": "in_stock", "match": "similar" }
+    ],
+    "reply": "Rasmdagi tovar — Knauf nam bardoshli gipsokarton 12,5 mm. Katalogda bor ...",
+    "suggestions": ["9,5 mm", "Oddiy gipsokarton"],
+    "handoff": false,
+    "conversation_id": 15,
+    "message_id": 344
+  },
+  "ok": true
+}
+```
+
+- `products` — chatdagi kartochkalar bilan bir xil (`ProductSerializer` + `stock_status`, narx jonli) va `match`:
+  `exact` = artikul, yoki rasmdagi brend va model tovarniki bilan bir xil; qolgani `similar`. `confidence: low`
+  bo'lsa `exact` hech qachon qo'yilmaydi. Kartochka nomi `ui_language` tilida keladi.
+- `confidence: low` bo'lsa, natija ustida «Aniq emas, tekshirib ko'ring» yozing.
+- `reply` — kartochkalar ustidagi matn, `suggestions` — bosiladigan qisqa chiplar (bosilganda shu matnni chatga
+  yuboring), `handoff: true` — operator tugmasini ko'rsating.
+- `conversation_id` / `message_id` — `source=chat` da suhbat va javob xabari (keyingi chat xabarlari bilan
+  `conversation_id` ni yuboring); `source=search` da `null`.
+
+| `status` | Qachon | Ekranda |
+|---|---|---|
+| `ok` | tovar aniqlandi, katalogda kamida bittasi bor | `reply` + kartochkalar |
+| `no_match` | tovar aniqlandi, katalogda yo'q | `reply` («... katalogda topilmadi») + `recognized.title` + operator tugmasi (`handoff: true`) |
+| `not_product` | rasmda tovar yo'q (odam, hujjat, manzara ...) | `reply`: «Rasmda tovar topilmadi, tovarni yaqindan suratga oling»; `recognized: null` |
+| `low_quality` | rasm xira, qorong'i yoki uzoqdan | `reply`: «Rasm aniq emas ...» + qayta suratga olish tugmasi; `recognized: null` |
+
+Javob 3–8 soniya ketadi (ikki AI chaqiruvi): yuklash paytida «Rasmni o'qiyapman…» ko'rsating. Butun javob uchun
+server 30 soniya kutadi (AI «band» deb javob bersa,
+vaqt yetsa bir marta qayta so'raydi), keyin `52` (504) qaytaradi — so'rovingizning timeout'i bundan uzunroq bo'lsin (masalan
+40 s). `request_id` ni xato haqida xabar berganda yuboring: server log'idagi qator shu bilan topiladi.
 
 ## Xatolar
 
@@ -202,6 +289,11 @@ Format: `{"detail": "...", "ok": false, "result": "", "error_code": 44}`; WebSoc
 | 42 | 429 | kunlik limit tugadi — «Bugungi limit tugadi, ertaga yozing» |
 | 43 | 503 | yordamchi hozir javob bera olmadi (AI xizmati xatosi) — «Qayta urinib ko'ring» |
 | 44 | 429 | bir daqiqada juda ko'p xabar — «Biroz kuting va qayta yozing» |
+| 48 | 400 | `image-search/`: fayl rasm emas, o'qilmadi yoki kichik tomoni 200 px dan kam — «Rasmni qayta yuklang» |
+| 49 | 413 | `image-search/`: rasm 10 MB yoki 40 megapikseldan katta |
+| 50 | 415 | `image-search/`: ruxsat berilmagan format (GIF, BMP, TIFF, AVIF ...) — «JPEG, PNG, WEBP yoki HEIC yuklang» |
+| 51 | 429 | `image-search/`: rasm qidiruvining bugungi limiti tugadi — «Bugun rasm orqali qidirish limiti tugadi, matn bilan qidiring» (chat ishlashda davom etadi) |
+| 52 | 504 | `image-search/`: AI belgilangan vaqtda javob bermadi — chatdagi odatiy xato xabari, «Qayta urinib ko'ring» |
 
 ## Ilova / sayt nima qilishi kerak
 
@@ -214,4 +306,6 @@ Format: `{"detail": "...", "ok": false, "result": "", "error_code": 44}`; WebSoc
 7. `sources` bo'sh bo'lmasa, javob ostida manba chiplarini ko'rsating (`title`, bosilganda `url`). Tarixda ham.
 8. `operator: true` bo'lsa, javob ostida operator tugmasini ko'rsating. U `base/info/` ma'lumotlari bilan kontakt oynasini ochadi: qo'ng'iroq, Telegram, ish vaqti.
 9. Har xato uchun o'z ekranini chiqaring (jadval yuqorida). `41` da kirish nuqtasini yashirmang — «vaqtincha ishlamayapti» ekrani va operator kontaktlari bo'lsin.
-10. Chat ekranini qayta ochganda tarixni `conversations/<id>/` dan yuklang va har xabarning `operator` va `pii_masked` maydonlari bo'yicha tugma va ogohlantirishni ko'rsating.
+10. Chat ekranini qayta ochganda tarixni `conversations/<id>/` dan yuklang va har xabarning `operator` va `pii_masked` maydonlari bo'yicha tugma va ogohlantirishni ko'rsating. `from_image: true` = chatga yuborilgan rasm bo'yicha qidiruv (pastga qarang): mijoz
+xabari rasmning o'rniga «Rasm: <aniqlangan tovar>» matni bilan saqlanadi (rasm saqlanmaydi) — uni foto belgisi bilan
+ko'rsating.

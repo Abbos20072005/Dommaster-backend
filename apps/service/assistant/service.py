@@ -81,8 +81,8 @@ def take_limit(who, is_customer, ip=""):
                 (f"assistant:limit:{who}:{day}", LIMIT_TTL, daily, LimitExceeded)]
     if not is_customer and ip:
         counters += [
-            (f"assistant:limit:m:ip:{ip}:{minute}", MINUTE_TTL, settings.ASSISTANT_IP_MINUTE_LIMIT, TooFrequent),
-            (f"assistant:limit:ip:{ip}:{day}", LIMIT_TTL, settings.ASSISTANT_IP_DAILY_LIMIT, LimitExceeded),
+            (f"assistant:limit:m:addr:{ip}:{minute}", MINUTE_TTL, settings.ASSISTANT_IP_MINUTE_LIMIT, TooFrequent),
+            (f"assistant:limit:addr:{ip}:{day}", LIMIT_TTL, settings.ASSISTANT_IP_DAILY_LIMIT, LimitExceeded),
         ]
     exceeded = [error for key, ttl, limit, error in counters if _count(key, ttl) > limit]
     if exceeded:
@@ -395,7 +395,7 @@ def conversation_messages(conversation, request):
         "conversation_id": conversation.pk,
         "messages": [
             {"id": message.pk, "role": message.role, "text": message.text, "created_at": message.created_at,
-             "pii_masked": message.pii_masked, "operator": message.show_operator,
+             "pii_masked": message.pii_masked, "operator": message.show_operator, "from_image": message.from_image,
              "products": [cards[pk] for pk in message.product_ids if pk in cards],
              "sources": message_sources(message, language)}
             for message in messages

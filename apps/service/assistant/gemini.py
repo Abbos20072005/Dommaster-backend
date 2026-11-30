@@ -3,7 +3,7 @@ import logging
 
 from django.conf import settings
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +14,21 @@ _client = None
 
 class AssistantError(Exception):
     """Gemini gave no answer (not configured, timeout, API error)."""
+
+
+class AssistantTimeout(AssistantError):
+    """Gemini did not answer in time."""
+
+
+def is_timeout(error):
+    """A client timeout (httpx / socket) or Gemini's own deadline, anywhere in the exception chain."""
+    while error is not None:
+        if isinstance(error, TimeoutError) or "timeout" in type(error).__name__.lower():
+            return True
+        if isinstance(error, errors.APIError) and (error.code == 504 or error.status == "DEADLINE_EXCEEDED"):
+            return True
+        error = error.__cause__ or error.__context__
+    return False
 
 
 def client():
@@ -33,7 +48,7 @@ def generate(contents, config):
         raise
     except Exception as error:  # the SDK raises its APIError, httpx timeouts, pydantic errors
         logger.exception("gemini generate_content failed")
-        raise AssistantError(str(error)[:500]) from error
+        raise (AssistantTimeout if is_timeout(error) else AssistantError)(str(error)[:500]) from error
 
 
 def generate_stream(contents, config):

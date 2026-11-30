@@ -50,6 +50,11 @@ class ErrorCodes(Enum):
     PHONE_NOT_VERIFIED = 45
     CART_EMPTY = 46
     IKPU_MISSING = 47
+    IMAGE_INVALID = 48
+    IMAGE_TOO_LARGE = 49
+    IMAGE_UNSUPPORTED_TYPE = 50
+    IMAGE_LIMIT_EXCEEDED = 51
+    ASSISTANT_TIMEOUT = 52
 
 
 error_messages = {
@@ -104,6 +109,14 @@ error_messages = {
     46: {"result": "No checked products in the cart", "http_status": status.HTTP_400_BAD_REQUEST},
     47: {"result": "Order items without an IKPU code: the order can't be confirmed",
          "http_status": status.HTTP_400_BAD_REQUEST},
+    48: {"result": "The file is not a picture or can't be read (the shorter side must be at least 200 px)",
+         "http_status": status.HTTP_400_BAD_REQUEST},
+    49: {"result": "The picture is too large (10 MB / 40 megapixels at most)",
+         "http_status": status.HTTP_413_REQUEST_ENTITY_TOO_LARGE},
+    50: {"result": "Unsupported picture type: JPEG, PNG, WEBP, HEIC or HEIF",
+         "http_status": status.HTTP_415_UNSUPPORTED_MEDIA_TYPE},
+    51: {"result": "Daily limit of searches by a picture is used up", "http_status": status.HTTP_429_TOO_MANY_REQUESTS},
+    52: {"result": "The assistant did not answer in time, try again", "http_status": status.HTTP_504_GATEWAY_TIMEOUT},
 }
 
 

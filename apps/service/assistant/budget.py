@@ -13,7 +13,7 @@ from django.db import transaction
 from django.db.models import DecimalField, Q, Sum, Value
 from django.db.models.functions import Coalesce
 
-from apps.service.models import AssistantMessage
+from apps.service.models import AssistantImageSearch, AssistantMessage
 from utils.background import run_in_background
 
 logger = logging.getLogger(__name__)
@@ -36,11 +36,14 @@ def _sum(condition):
 
 
 def compute_spent():
+    """The chat answers and the searches by a picture together; `image_month` / `image_today` = the latter."""
     today = date.today()
     month_start = today.replace(day=1)
-    sums = AssistantMessage.objects.filter(created_at__date__gte=month_start).aggregate(
-        month=_sum(Q()), today=_sum(Q(created_at__date=today)))
-    spent = {"month": float(sums["month"]), "today": float(sums["today"]), "date": today.isoformat()}
+    chat, images = (model.objects.filter(created_at__date__gte=month_start).aggregate(
+        month=_sum(Q()), today=_sum(Q(created_at__date=today))) for model in (AssistantMessage, AssistantImageSearch))
+    spent = {"month": float(chat["month"] + images["month"]), "today": float(chat["today"] + images["today"]),
+             "image_month": float(images["month"]), "image_today": float(images["today"]),
+             "date": today.isoformat()}
     cache.set(SPENT_KEY, spent, SPENT_TTL)
     return spent
 
@@ -83,7 +86,8 @@ def after_answer():
 def alert_text(level, value):
     month, day = value["month"], value["today"]
     if level == "warning":
-        return (f"AI ассистент: расход за месяц ${month:.2f} — достигнут порог предупреждения "
+        return (f"AI ассистент: расход за месяц ${month:.2f} (поиск по фото ${value.get('image_month', 0):.2f}) — "
+                f"достигнут порог предупреждения "
                 f"${settings.ASSISTANT_BUDGET_WARNING_USD:.2f} (бюджет ${settings.ASSISTANT_MONTHLY_BUDGET_USD:.2f}).")
     if level == "month":
         return (f"AI ассистент отключён до следующего месяца: расход за месяц ${month:.2f} "

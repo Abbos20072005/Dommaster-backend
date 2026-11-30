@@ -225,6 +225,17 @@ class AssistantChatTests(ApiTestCase):
             result = self.client_for(make_customer("+998901112233")).post(CHAT, {"message": "salom"}, format="json")
         self.assertEqual(result.status_code, 200, result.data)
 
+    @override_settings(ASSISTANT_DAILY_LIMIT_GUEST=2, ASSISTANT_IP_DAILY_LIMIT=2, ASSISTANT_MINUTE_LIMIT=2,
+                       ASSISTANT_IP_MINUTE_LIMIT=2)
+    def test_guest_known_only_by_ip_is_counted_once(self):
+        # no X-Device-Id, no cart cookie: `who` is "ip:<ip>", the IP counters must not be the same keys
+        guest = APIClient(HTTP_ACCEPT_LANGUAGE="uz")
+        with mock.patch(GENERATE, side_effect=Script(response(text("Salom")), response(text("Yana")))):
+            for message in ("salom", "yana"):
+                self.assertEqual(guest.post(CHAT, {"message": message}, format="json").status_code, 200)
+        result = guest.post(CHAT, {"message": "uchinchi"}, format="json")
+        self.assertEqual(result.status_code, 429)
+
     def test_card_and_phone_are_masked(self):
         script = Script(response(text("Karta raqamini yozmang, operator yordam beradi.")))
         message = "kartam 8600 1234 5678 9012, tel +998 90 123-45-67, gazoblok 600 300 200 kerak"

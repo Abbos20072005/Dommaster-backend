@@ -647,6 +647,16 @@ UNFOLD = {
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 ASSISTANT_ENABLED = int(os.getenv("ASSISTANT_ENABLED", 0))
+# search by a picture (assistant/image-search/); also needs ASSISTANT_ENABLED and the budget
+ASSISTANT_IMAGE_SEARCH_ENABLED = int(os.getenv("ASSISTANT_IMAGE_SEARCH_ENABLED", 0))
+# the vision prompt file apps/service/assistant/image_prompts/<version>.md (the model is GEMINI_MODEL)
+ASSISTANT_IMAGE_PROMPT_VERSION = os.getenv("ASSISTANT_IMAGE_PROMPT_VERSION", "v1")
+# searches by a picture per day: a customer / guest (device id, cart token, IP), and a guest's IP (a new device id
+# does not reset it); counted only for a picture that reaches the model; no per-minute limit (PM 30.11)
+ASSISTANT_IMAGE_DAILY_LIMIT = int(os.getenv("ASSISTANT_IMAGE_DAILY_LIMIT", 20))
+ASSISTANT_IMAGE_IP_DAILY_LIMIT = int(os.getenv("ASSISTANT_IMAGE_IP_DAILY_LIMIT", 100))
+# seconds for the whole answer (the vision call + the answer text); the chat's Gemini timeout is 30 s
+ASSISTANT_IMAGE_TIMEOUT_SECONDS = int(os.getenv("ASSISTANT_IMAGE_TIMEOUT_SECONDS", 30))
 # messages per day: a guest (device id / cart token / IP) and a logged in customer
 ASSISTANT_DAILY_LIMIT_GUEST = int(os.getenv("ASSISTANT_DAILY_LIMIT_GUEST", 20))
 ASSISTANT_DAILY_LIMIT_CUSTOMER = int(os.getenv("ASSISTANT_DAILY_LIMIT_CUSTOMER", 60))

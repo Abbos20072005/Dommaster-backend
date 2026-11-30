@@ -9,7 +9,7 @@ from .models import Product, ProductCategory, ProductSubCategory, ProductItemCat
     ProductAttribute, ProductAttributeOption, ProductItemCategoryAttribute, ProductAttributeValue, Manager, \
     OrderComment, RelatedProduct, AlternativeProduct, CrossSellProduct, ProductModeration
 from .models import Project, OrderItemProjectChange, ProductCodeChange
-from .models import AssistantConversation, AssistantMessage
+from .models import AssistantConversation, AssistantImageSearch, AssistantMessage
 from .signals import clear_category_filter_cache
 from unfold.admin import ModelAdmin, TabularInline
 from apps.base.admin_actions import make_visible, make_hidden, activate, deactivate, get_model_fields, \
@@ -621,3 +621,12 @@ class AssistantConversationAdmin(ReadOnlyAdmin):
     search_fields = ("customer__phone_number", "session_id", "messages__text")
     list_filter = ("language", "platform", "created_at")
     inlines = (AssistantMessageInline,)
+
+
+@admin.register(AssistantImageSearch)
+class AssistantImageSearchAdmin(ReadOnlyAdmin):
+    list_display = ("id", "request_id", "created_at", "channel", "status", "error", "confidence", "brand",
+                    "product_type", "latency_ms", "cost_usd", "prompt_version", "customer")
+    list_display_links = ("id", "request_id")
+    search_fields = ("request_id", "image_sha256", "customer__phone_number", "session_id", "brand", "product_type")
+    list_filter = ("status", "error", "channel", "confidence", "prompt_version", "created_at")
