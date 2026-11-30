@@ -139,7 +139,7 @@ class OrderListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Order
         fields = ("id", "customer", "manager", "status", "channel", "payment_status", "payment_type", "payment_method",
-                  "payment_kind", "delivery_type", "pickup_store", "pickup_deadline", "pickup_expired",
+                  "payment_kind", "hold_id", "delivery_type", "pickup_store", "pickup_deadline", "pickup_expired",
                   "total_price", "products_total_price", "saved_price", "delivery_price",
                   "receiver_name", "receiver_phone", "items_count", "created_at", "updated_at")
 

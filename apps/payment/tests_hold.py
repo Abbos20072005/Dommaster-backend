@@ -191,6 +191,17 @@ class HoldFlowTests(ApiTestCase):
         self.assertEqual(log, [("To'lov holati: Muzlatilgan → To'langan (Atmos)", None, True),
                                ("To'lov holati: Kutilmoqda → Muzlatilgan (Atmos)", None, True)])
 
+    def test_list_carries_the_atmos_hold(self):
+        # BLD-577: prod orders 406 (type 4 + card) and 409 (type 1) were paid by Atmos
+        for payment_type, method in ((1, None), (4, "card"), (0, None)):
+            Order.objects.filter(id=self.order.id).update(payment_type=payment_type, payment_method=method,
+                                                          hold_id=2285568764)
+            row = self.admin.get(f"/api/v1/admin/orders/?id={self.order.id}").data["results"][0]
+            self.assertEqual((row["payment_kind"], row["hold_id"]), ("atmos", 2285568764))
+        Order.objects.filter(id=self.order.id).update(payment_type=4, payment_method="cash", hold_id=None)
+        row = self.admin.get(f"/api/v1/admin/orders/?id={self.order.id}").data["results"][0]
+        self.assertEqual((row["payment_kind"], row["hold_id"]), ("on_delivery", None))
+
     def test_on_delivery_order_is_marked_by_hand(self):
         self.order.payment_type = 4
         self.order.payment_method = "cash"

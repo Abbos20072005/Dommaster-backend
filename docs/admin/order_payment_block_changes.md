@@ -26,7 +26,7 @@ Swagger: `/swagger/admin/` → `orders`.
 Qoida: buyurtmada `hold_id` bo'lsa → `atmos`; aks holda `payment_type = 4` → `on_delivery`; qolgan hamma holat → `atmos`.
 Yozuvni **faqat `payment_kind` dan** chiqaring. `payment_type` raqamlari (0 / 1 / 2 / 3) eski Click / Payme / Uzum kodlari, ilova karta uchun 0 yoki 1 yuboradi — ularga qarab «Click», «Payme» deb yozmang. Staff Telegram guruhidagi yangi buyurtma xabari ham shu qoidaga o'tdi.
 
-`payment_kind` ro'yxatda (`GET orders/`) ham bor.
+`payment_kind` ro'yxatda (`GET orders/`) ham bor, 30.11 dan `hold_id` ham (BLD-577, [orders_list_payment_changes.md](orders_list_payment_changes.md)).
 
 ## 2. To'lov holati — `payment_status`
 
