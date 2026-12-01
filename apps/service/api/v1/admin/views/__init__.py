@@ -22,6 +22,7 @@ from .filter_page import FilterPageViewSet
 from .pro import ProjectViewSet
 from .content_import import ContentImportViewSet
 from .product_funnel import ProductFunnelViewSet
+from .image_search_stats import ImageSearchStatsAPIView
 
 __all__ = [
     "OrderViewSet", "OrderRefundViewSet", "ManagerViewSet", "OrderCommentViewSet", "ProductCodeChangeViewSet", "ProductViewSet", "ProductCategoryViewSet", "ProductSubCategoryViewSet",
@@ -30,5 +31,5 @@ __all__ = [
     "DashboardAPIView", "AddsBrandsViewSet", "TodayAPIView", "SaleViewSet",
     "SalesAnalyticsAPIView", "OrderStagesAPIView", "OrderStatusesAPIView", "ProductStatusesAPIView", "TopSalesAPIView", "TopCustomersAPIView", "NewCustomersAPIView", "HomeBlockViewSet", "HomePageAPIView", "HomePagePublishAPIView",
     "ProductModerationViewSet", "FilterPageViewSet",
-    "ProjectViewSet", "ContentImportViewSet", "ProductFunnelViewSet",
+    "ProjectViewSet", "ContentImportViewSet", "ProductFunnelViewSet", "ImageSearchStatsAPIView",
 ]

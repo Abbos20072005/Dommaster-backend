@@ -46,6 +46,11 @@ def clean_feed_log():
 
 
 @shared_task
+def clean_image_search_log():
+    call_command("clean_image_search_log")
+
+
+@shared_task
 @exclusive(60 * 60)
 def build_merchant_feeds():
     return merchant_feed.build_feeds()

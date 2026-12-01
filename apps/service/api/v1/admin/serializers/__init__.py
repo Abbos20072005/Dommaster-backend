@@ -69,6 +69,7 @@ from .content_import import ContentExportQuerySerializer, ContentImportListSeria
     ContentImportChangeSerializer, I18nExportQuerySerializer
 
 from .product_funnel import ProductFunnelQuerySerializer, ProductFunnelExportQuerySerializer, ProductFunnelRowSerializer
+from .image_search_stats import ImageSearchStatsQuerySerializer, ImageSearchStatsSerializer
 
 __all__ = [
     "RefundLineSerializer", "RefundableLineSerializer", "OrderRefundableSerializer", "RefundItemSerializer",
@@ -132,4 +133,5 @@ __all__ = [
     "ContentExportQuerySerializer", "ContentImportListSerializer", "ContentImportSerializer",
     "ContentImportChangeSerializer", "I18nExportQuerySerializer",
     "ProductFunnelQuerySerializer", "ProductFunnelExportQuerySerializer", "ProductFunnelRowSerializer",
+    "ImageSearchStatsQuerySerializer", "ImageSearchStatsSerializer",
 ]

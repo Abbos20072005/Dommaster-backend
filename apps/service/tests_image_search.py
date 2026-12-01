@@ -199,7 +199,7 @@ REPLY = {"reply": "Rasmdagi tovar — Knauf nam bardoshli gipsokarton [[p:1]]. K
 
 @override_settings(CACHES=LOCMEM, ASSISTANT_ENABLED=1, ASSISTANT_IMAGE_SEARCH_ENABLED=1,
                    ASSISTANT_IMAGE_PROMPT_VERSION="v1", ASSISTANT_MONTHLY_BUDGET_USD=60, ASSISTANT_DAILY_BUDGET_USD=2,
-                   ASSISTANT_IMAGE_DAILY_LIMIT=20, ASSISTANT_IMAGE_IP_DAILY_LIMIT=100, ASSISTANT_IMAGE_TIMEOUT_SECONDS=30,
+                   ASSISTANT_IMAGE_DAILY_LIMIT=20, ASSISTANT_IMAGE_IP_DAILY_LIMIT=20, ASSISTANT_IMAGE_TIMEOUT_SECONDS=30,
                    GEMINI_MODEL="gemini-test", GEMINI_INPUT_PRICE_USD=0.10, GEMINI_OUTPUT_PRICE_USD=0.40,
                    ASSISTANT_BUDGET_WARNING_USD=50)
 class ImageSearchPipelineTests(ApiTestCase):
@@ -304,10 +304,35 @@ class ImageSearchPipelineTests(ApiTestCase):
         self.assertEqual(data["status"], "not_product")
 
     def test_vision_failure_or_bad_json(self):
-        for side_effect in (AssistantError("timeout"), Script(json_response("not json"))):
-            with self.subTest(side_effect=side_effect), mock.patch(GENERATE, side_effect=side_effect):
+        for side_effect, error in ((AssistantError("timeout"), "model_error"),
+                                   (Script(json_response("not json"), json_response("[1]")), "vision_invalid_json")):
+            with self.subTest(error=error), mock.patch(GENERATE, side_effect=side_effect):
                 result = self.post()
             self.assertEqual((result.status_code, result.json()["error_code"]), (503, 43))
+            self.assertEqual(AssistantImageSearch.objects.latest("id").error, error)
+        # two vision calls were made (and priced) for the bad JSON
+        self.assertEqual([call["name"] for call in AssistantImageSearch.objects.latest("id").calls], ["vision"] * 2)
+
+    def test_bad_json_is_asked_for_once_more(self):
+        data, script = self.run_search(json_response("{broken"), vision(), json_response(REPLY))
+        self.assertEqual(data["status"], "ok")
+        self.assertEqual(len(script.sent), 3)
+        self.assertEqual(AssistantImageSearch.objects.get().error, "")
+
+    def test_vision_request(self):
+        _, script = self.run_search(vision(), json_response(REPLY))
+        contents, config = script.sent[0]
+        self.assertEqual(contents[0].parts[1].text, "Customer note: none")
+        self.assertEqual(config.temperature, 0.2)
+        self.assertEqual(config.thinking_config.thinking_level, types.ThinkingLevel.MINIMAL)
+        _, script = self.run_search(vision(), json_response(REPLY), note="shunaqasi kerak")
+        self.assertEqual(script.sent[0][0][0].parts[1].text, "Customer note: shunaqasi kerak")
+
+    def test_no_queries_searches_by_the_product_type_and_brand(self):
+        data, _ = self.run_search(vision(article_or_model=None, product_type_ru="гипсокартон", search_queries=[]),
+                                  json_response(REPLY))
+        self.assertEqual(AssistantImageSearch.objects.get().queries[0]["queries"], ["гипсокартон Knauf"])
+        self.assertEqual(data["products"][0]["id"], self.knauf.pk)
 
     def test_answer_failure_keeps_the_cards(self):
         steps = iter([vision(), AssistantError("timeout")])
@@ -492,3 +517,65 @@ class ImageSearchPipelineTests(ApiTestCase):
                 result = self.post()
             self.assertEqual(result.json()["error_code"], 43)
             self.assertEqual(generate.call_count, len(steps) - 1)
+
+
+class ImageSearchStatsTests(TestCase):
+    """Admin `analytics/image-search/` and the log cleanup."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.client = APIClient()
+        self.client.force_authenticate(get_user_model().objects.create_user("img-admin", password="x", is_staff=True))
+
+    @staticmethod
+    def row(created_at, status="", error="", latency_ms=0, cost="0", channel="app"):
+        row = AssistantImageSearch.objects.create(request_id="img_x", status=status, error=error, channel=channel,
+                                                  latency_ms=latency_ms, cost_usd=Decimal(cost))
+        AssistantImageSearch.objects.filter(pk=row.pk).update(created_at=created_at)
+
+    def test_daily_rows(self):
+        from datetime import date, datetime
+        day1, day3 = datetime(2026, 11, 28, 10), datetime(2026, 11, 30, 23, 59)
+        for latency in (1000, 2000, 3000):
+            self.row(day1, "ok", latency_ms=latency, cost="0.0001")
+        self.row(day1, "no_match", latency_ms=4000, cost="0.00005")
+        self.row(day1, error="model_timeout", latency_ms=30000)
+        self.row(day1, error="invalid_image", latency_ms=5)  # refused before the model: no time measured
+        self.row(day3, "ok", latency_ms=2500, cost="0.0001", channel="web")
+        self.row(datetime(2026, 12, 1), "ok", latency_ms=1)  # outside the range
+
+        result = self.client.get("/api/v1/admin/analytics/image-search/", {"date_from": "2026-11-28",
+                                                                           "date_to": "2026-11-30"})
+        self.assertEqual(result.status_code, 200, result.content)
+        data = result.json()
+        self.assertEqual([row["date"] for row in data["days"]], ["2026-11-28", "2026-11-29", "2026-11-30"])
+        first = data["days"][0]
+        self.assertEqual(first["requests"], 6)
+        shares = {item["key"]: (item["count"], item["percent"]) for item in first["statuses"] + first["errors"]}
+        self.assertEqual((shares["ok"], shares["no_match"], shares["low_quality"]), ((3, 50.0), (1, 16.7), (0, 0.0)))
+        self.assertEqual((shares["model_timeout"], shares["invalid_image"], shares["vision_invalid_json"]),
+                         ((1, 16.7), (1, 16.7), (0, 0.0)))
+        # time of 1000 / 2000 / 3000 / 4000 / 30000 ms: nearest rank p50 = 3rd, p95 = 5th
+        self.assertEqual((first["p50_ms"], first["p95_ms"]), (3000, 30000))
+        self.assertEqual(first["cost_usd"], 0.00035)
+        self.assertEqual((data["days"][1]["requests"], data["days"][1]["p50_ms"]), (0, None))
+        self.assertEqual((data["total"]["date"], data["total"]["requests"], data["total"]["cost_usd"]), (None, 7, 0.00045))
+
+        web = self.client.get("/api/v1/admin/analytics/image-search/", {"date_from": "2026-11-28",
+                                                                        "date_to": "2026-11-30", "channel": "web"}).json()
+        self.assertEqual((web["total"]["requests"], web["total"]["p50_ms"]), (1, 2500))
+
+    def test_admin_only(self):
+        self.assertEqual(APIClient().get("/api/v1/admin/analytics/image-search/").status_code, 401)
+
+    def test_cleanup_keeps_180_days(self):
+        from datetime import timedelta
+        from django.core.management import call_command
+        from django.utils import timezone
+        now = timezone.now()
+        self.row(now - timedelta(days=181), "ok")
+        self.row(now - timedelta(days=179), "ok")
+        call_command("clean_image_search_log", "--dry-run", stdout=io.StringIO())
+        self.assertEqual(AssistantImageSearch.objects.count(), 2)
+        call_command("clean_image_search_log", stdout=io.StringIO())
+        self.assertEqual(AssistantImageSearch.objects.count(), 1)

@@ -388,6 +388,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.service.tasks.clean_feed_log",
         "schedule": crontab(hour=4, minute=30),
     },
+    "clean-image-search-log": {
+        "task": "apps.service.tasks.clean_image_search_log",
+        "schedule": crontab(hour=4, minute=40),
+    },
     "build-product-funnel": {
         "task": "apps.service.tasks.build_product_funnel",
         "schedule": crontab(hour=0, minute=30),
@@ -654,7 +658,9 @@ ASSISTANT_IMAGE_PROMPT_VERSION = os.getenv("ASSISTANT_IMAGE_PROMPT_VERSION", "v1
 # searches by a picture per day: a customer / guest (device id, cart token, IP), and a guest's IP (a new device id
 # does not reset it); counted only for a picture that reaches the model; no per-minute limit (PM 30.11)
 ASSISTANT_IMAGE_DAILY_LIMIT = int(os.getenv("ASSISTANT_IMAGE_DAILY_LIMIT", 20))
-ASSISTANT_IMAGE_IP_DAILY_LIMIT = int(os.getenv("ASSISTANT_IMAGE_IP_DAILY_LIMIT", 100))
+ASSISTANT_IMAGE_IP_DAILY_LIMIT = int(os.getenv("ASSISTANT_IMAGE_IP_DAILY_LIMIT", 20))  # PM 01.12
+# the image search log rows (AssistantImageSearch) are kept this many days (PM 01.12), clean_image_search_log
+ASSISTANT_IMAGE_LOG_DAYS = int(os.getenv("ASSISTANT_IMAGE_LOG_DAYS", 180))
 # seconds for the whole answer (the vision call + the answer text); the chat's Gemini timeout is 30 s
 ASSISTANT_IMAGE_TIMEOUT_SECONDS = int(os.getenv("ASSISTANT_IMAGE_TIMEOUT_SECONDS", 30))
 # messages per day: a guest (device id / cart token / IP) and a logged in customer

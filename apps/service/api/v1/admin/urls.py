@@ -7,7 +7,7 @@ from .views import BrandViewSet, PartnerBrandViewSet, ProductBadgeViewSet, Produ
     OrderStatusesAPIView, ProductStatusesAPIView, TopSalesAPIView, TopCustomersAPIView, \
     HomeBlockViewSet, HomePageAPIView, HomePagePublishAPIView, ProductModerationViewSet, \
     FilterPageViewSet, ProjectViewSet, ContentImportViewSet, ProductFunnelViewSet, ProductCodeChangeViewSet, \
-    OrderRefundViewSet
+    OrderRefundViewSet, ImageSearchStatsAPIView
 
 # SimpleRouter: mounted at the admin root, DefaultRouter's API-root view would take `api/v1/admin/`
 router = SimpleRouter()
@@ -49,6 +49,7 @@ urlpatterns = router.urls + [
     path("dashboard/new-customers/", NewCustomersAPIView.as_view(), name="admin_dashboard_new_customers"),
     path("today/", TodayAPIView.as_view(), name="admin_today"),
     path("analytics/sales/", SalesAnalyticsAPIView.as_view(), name="admin_analytics_sales"),
+    path("analytics/image-search/", ImageSearchStatsAPIView.as_view(), name="admin_analytics_image_search"),
     path("home-page/", HomePageAPIView.as_view(), name="admin_home_page"),
     path("home-page/publish/", HomePagePublishAPIView.as_view(), name="admin_home_page_publish"),
 ]

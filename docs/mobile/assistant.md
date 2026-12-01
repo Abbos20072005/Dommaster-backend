@@ -206,7 +206,8 @@ suhbat ochiladi. Qidiruvdagi kamera tugmasi (`source=search`, default) suhbatga 
 
 **Limit**: rasm qidiruvining o'z kunlik hisoblagichi bor — mijoz yoki mehmon uchun kuniga 20 ta (server sozlamasi),
 chat limitiga ta'sir qilmaydi va chat ham unga ta'sir qilmaydi. Faqat AI'ga yetib borgan rasm sanaladi (yaroqsiz
-fayl sanalmaydi). Daqiqalik limit yo'q. Mehmon `X-Device-Id` bo'yicha ajratiladi (chatdagi kabi) — Telegram web app
+fayl sanalmaydi). Mehmonning IP manzili uchun ham kuniga 20 ta (yangi `X-Device-Id` limitni yangilamaydi).
+Daqiqalik limit yo'q. Mehmon `X-Device-Id` bo'yicha ajratiladi (chatdagi kabi) — Telegram web app
 ham doim bir xil `X-Device-Id` yuborsin.
 
 `multipart/form-data`:
@@ -273,8 +274,7 @@ Javob:
 | `low_quality` | rasm xira, qorong'i yoki uzoqdan | `reply`: «Rasm aniq emas ...» + qayta suratga olish tugmasi; `recognized: null` |
 
 Javob 3–8 soniya ketadi (ikki AI chaqiruvi): yuklash paytida «Rasmni o'qiyapman…» ko'rsating. Butun javob uchun
-server 30 soniya kutadi (AI «band» deb javob bersa,
-vaqt yetsa bir marta qayta so'raydi), keyin `52` (504) qaytaradi — so'rovingizning timeout'i bundan uzunroq bo'lsin (masalan
+server 30 soniya kutadi (AI «band» deb yoki buzuq javob bersa, vaqt yetsa bir marta qayta so'raydi), keyin `52` (504) qaytaradi — so'rovingizning timeout'i bundan uzunroq bo'lsin (masalan
 40 s). `request_id` ni xato haqida xabar berganda yuboring: server log'idagi qator shu bilan topiladi.
 
 ## Xatolar
