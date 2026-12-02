@@ -2,7 +2,7 @@
 
 | Endpoint | Nima uchun |
 | --- | --- |
-| `GET /api/v1/faq/` | statik kategoriyalar (Umumiy, Texnik, To'lov, Buyurtmalar, Yetkazib berish) va ularning faol savollari (`/faq` sahifasi) |
+| `GET /api/v1/faq/` | statik kategoriyalar (Umumiy savollar, Texnik, Buyurtma va to‘lov, Qaytarish va bekor qilish, Yetkazib berish, Olib ketish va do'konlar, Yuridik shaxslar uchun, PRO loyihalari) va ularning faol savollari (`/faq` sahifasi) |
 | `GET /api/v1/faq/?page=<key>` | faqat shu sahifaga bog'langan savollar (axborot sahifalaridagi FAQ bloki) |
 
 Ochiq endpoint: token kerak emas, cookie ishlatilmaydi. Swagger: `/swagger/` → **FAQ**.
@@ -31,7 +31,7 @@ Savol-javoblar admin paneldan boshqariladi. Matn bitta, lekin bitta savol bir ne
   "result": [
     {
       "slug": "payment",
-      "name": "To'lov",
+      "name": "Buyurtma va to‘lov",
       "questions": [ ... ]
     },
     {
@@ -54,7 +54,7 @@ Savol-javoblar admin paneldan boshqariladi. Matn bitta, lekin bitta savol bir ne
 
 | Maydon | Izoh |
 | --- | --- |
-| `result[]` | **statik kategoriyalar** (sahifadagi tablar), har doim shu tartibda: `general` (Umumiy), `technical` (Texnik), `payment` (To'lov), `orders` (Buyurtmalar), `delivery` (Yetkazib berish). Faqat faol savoli bor kategoriyalar keladi (`?page=` bilan — shu sahifada savoli bor kategoriyalar). Hech narsa bo'lmasa `[]`. Kategoriyalar admin tomonidan o'zgarmaydi, `id` yo'q |
+| `result[]` | **statik kategoriyalar** (sahifadagi tablar), har doim shu tartibda: `general` (Umumiy savollar), `technical` (Texnik), `payment` (Buyurtma va to‘lov), `orders` (Qaytarish va bekor qilish), `delivery` (Yetkazib berish), `pickup` (Olib ketish va do'konlar), `legal` (Yuridik shaxslar uchun), `pro` (PRO loyihalari). Faqat faol savoli bor kategoriyalar keladi (`?page=` bilan — shu sahifada savoli bor kategoriyalar). Hech narsa bo'lmasa `[]`. Kategoriyalar admin tomonidan o'zgarmaydi, `id` yo'q |
 | `slug` | kategoriyaning doimiy kaliti (yuqoridagi 5 ta qiymat); anchor / ikonka tanlash uchun ishlatsa bo'ladi |
 | `name` | kategoriya nomi, so'rov tilida |
 | `questions[]` | kategoriyaning faol savollari, admindagi tartibda |

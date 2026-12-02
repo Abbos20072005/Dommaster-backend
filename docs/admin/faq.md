@@ -20,11 +20,14 @@ Sayt FAQ sahifasidagi tablar shular, tartibi ham shu:
 
 | `category` | O'zbekcha | Ruscha |
 | --- | --- | --- |
-| `general` | Umumiy | Общие |
+| `general` | Umumiy savollar | Общие вопросы |
 | `technical` | Texnik | Технические |
-| `payment` | To'lov | Оплата |
-| `orders` | Buyurtmalar | Заказы |
+| `payment` | Buyurtma va to‘lov | Заказ и оплата |
+| `orders` | Qaytarish va bekor qilish | Возврат и отмена |
 | `delivery` | Yetkazib berish | Доставка |
+| `pickup` | Olib ketish va do'konlar | Самовывоз и магазины |
+| `legal` | Yuridik shaxslar uchun | Для юридических лиц |
+| `pro` | PRO loyihalari | PRO-проекты |
 
 Ro'yxatni panelda qattiq yozib qo'ying (select / tab). Boshqa qiymat → `400`.
 
@@ -36,7 +39,7 @@ Ro'yxatni panelda qattiq yozib qo'ying (select / tab). Boshqa qiymat → `400`.
 {
   "id": 12,
   "category": "orders",
-  "category_name": "Заказы",
+  "category_name": "Возврат и отмена",
   "question": "Можно ли вернуть товар?",
   "question_uz": "Mahsulotni qaytarsa bo'ladimi?",
   "question_ru": "Можно ли вернуть товар?",
@@ -107,7 +110,7 @@ Boshqa teglar (`<i>`, `<span>`, `<img>`, `<h2>` ...) olib tashlanadi, matni qola
 
 | Parametr | Izoh |
 | --- | --- |
-| `category` | `general` / `technical` / `payment` / `orders` / `delivery` |
+| `category` | `general` / `technical` / `payment` / `orders` / `delivery` / `pickup` / `legal` / `pro` |
 | `is_active` | `true` / `false` |
 | `page_key` | shu sahifaga bog'langan savollar (`returns`, `pickup`, ...). E'tibor bering: `page` emas — `page` sahifalash uchun |
 | `search` | `question_uz/ru`, `answer_uz/ru` bo'yicha |

@@ -71,7 +71,7 @@ class FaqClientTests(TestCase):
 
     def test_uz(self):
         result = self.get(language="uz")
-        self.assertEqual([c["name"] for c in result], ["Umumiy", "Yetkazib berish"])
+        self.assertEqual([c["name"] for c in result], ["Umumiy savollar", "Yetkazib berish"])
         self.assertEqual(result[1]["questions"][0]["question"], "Savol 1")
 
     def test_page_filter(self):
@@ -137,7 +137,7 @@ class FaqAdminTests(TestCase):
         data = response.json()
         self.assertEqual(data["answer_ru"], "<p>Ответ</p>")
         self.assertEqual(data["page_keys"], ["returns", "faq"])
-        self.assertEqual((data["category"], data["category_name"]), ("payment", "Оплата"))
+        self.assertEqual((data["category"], data["category_name"]), ("payment", "Заказ и оплата"))
         self.assertEqual(data["position"], 1)
 
     def test_bad_category_and_page_key(self):
@@ -160,11 +160,13 @@ class FaqAdminTests(TestCase):
         delivery = make_item("delivery", 1)
         general = make_item("general", 1, page_keys=("faq", "pickup"))
         orders = make_item("orders", 1)
+        pro = make_item("pro", 1)
+        pickup = make_item("pickup", 1)
 
         def ids(query):
             return [row["id"] for row in self.client.get(f"/api/v1/admin/faq-items/{query}").json()["results"]]
 
-        self.assertEqual(ids(""), [general.id, orders.id, delivery.id])
+        self.assertEqual(ids(""), [general.id, orders.id, delivery.id, pickup.id, pro.id])
         self.assertEqual(ids("?category=orders"), [orders.id])
         self.assertEqual(ids("?page_key=pickup"), [general.id])
 

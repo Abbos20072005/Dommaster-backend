@@ -484,11 +484,14 @@ class FaqItem(BaseModel):
 
     # fixed list (tabs of the FAQ page), not editable from the admin panel
     CATEGORIES = (
-        ("general", "Umumiy", "Общие"),
+        ("general", "Umumiy savollar", "Общие вопросы"),
         ("technical", "Texnik", "Технические"),
-        ("payment", "To'lov", "Оплата"),
-        ("orders", "Buyurtmalar", "Заказы"),
+        ("payment", "Buyurtma va to‘lov", "Заказ и оплата"),
+        ("orders", "Qaytarish va bekor qilish", "Возврат и отмена"),
         ("delivery", "Yetkazib berish", "Доставка"),
+        ("pickup", "Olib ketish va do'konlar", "Самовывоз и магазины"),
+        ("legal", "Yuridik shaxslar uchun", "Для юридических лиц"),
+        ("pro", "PRO loyihalari", "PRO-проекты"),
     )
     CATEGORY_CHOICES = [(slug, name_ru) for slug, _, name_ru in CATEGORIES]
 
