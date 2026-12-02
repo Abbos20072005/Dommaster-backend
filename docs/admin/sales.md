@@ -46,7 +46,7 @@ Response shape:
 | `is_visible` | bool | Ko'rinish holati |
 | `from_discount` | date (YYYY-MM-DD) | `discount_from >= value` |
 | `to_discount` | date (YYYY-MM-DD) | `discount_to <= value` |
-| `search` | string | `name` bo'yicha qidirish |
+| `search` | string | `name_uz` / `name_ru` bo'yicha qidirish |
 | `ordering` | string | `id`, `name`, `discount_from`, `discount_to`, `is_main`, `is_visible`, `created_at` (minus = desc) |
 
 ---
@@ -56,7 +56,9 @@ Response shape:
 | Field | Type | Notes |
 |-------|------|-------|
 | `id` | int | |
-| `name` | string | |
+| `name_ru` | string * | Aksiya nomi ruscha (max 150), majburiy |
+| `name_uz` | string / null | Aksiya nomi o'zbekcha (max 150). Bo'sh (`""` / `null`) → `null` saqlanadi, saytda / ilovada `uz` tilida ruscha nom chiqadi |
+| `name` | string | **Deprecated** = `name_ru` (o'qishda ruscha nom; yuborilsa `name_ru` ga yoziladi). Forma `name_uz` / `name_ru` ga o'tgach ishlatmang |
 | `image` | url | |
 | `bg_image` | url | |
 | `discount_from` | date | |
@@ -106,6 +108,20 @@ Tartib clientda ham ishlatiladi:
 
 ---
 
+## Aksiya nomi (uz / ru)
+
+- Formada ikkita maydon: «Aksiya nomi (RU)» → `name_ru` (majburiy), «Aksiya nomi (UZ)» → `name_uz` (ixtiyoriy).
+- `PATCH` da faqat yuborilgan til o'zgaradi: `{"name_uz": "Katta chegirmalar"}` ruscha nomga tegmaydi va aksincha.
+- `name_uz` bo'sh qoldirilsa client (`Accept-Language: uz`) ruscha nomni oladi — bo'sh sarlavha chiqmaydi.
+- Create'da `name_ru` (yoki deprecated `name`) bo'lmasa → `400 {"name_ru": ["The ru name is required."]}`; `name_ru` ni bo'sh qilib bo'lmaydi.
+
+```json
+POST /api/v1/admin/sales/
+{"name_ru": "Большие распродажи", "name_uz": "Katta chegirmalar", "discount_from": "2026-11-01", "discount_to": "2026-12-31", ...}
+```
+
+---
+
 ## Business rules
 
 - `is_main=true` — faqat bitta Sale bo'lishi mumkin. Agar boshqa Sale allaqachon `is_main=true` bo'lsa, `400` qaytadi.
@@ -118,4 +134,4 @@ Tartib clientda ham ishlatiladi:
 
 `apps/service/models/marketing.py` — `Sale`.
 
-Fields: `products` (M2M → `Product` through `SaleProduct`: `sale`, `product`, `position`; table `service_sale_products`, migration 0118 numbers the existing rows in the order they were added), `name`, `image`, `bg_image`, `discount_from`, `discount_to`, `is_main`, `is_visible`.
+Fields: `products` (M2M → `Product` through `SaleProduct`: `sale`, `product`, `position`; table `service_sale_products`, migration 0118 numbers the existing rows in the order they were added), `name` (translated → `name_uz` / `name_ru`, migration 0136; the old names → `name_ru` by `manage.py backfill_sale_names`), `image`, `bg_image`, `discount_from`, `discount_to`, `is_main`, `is_visible`.

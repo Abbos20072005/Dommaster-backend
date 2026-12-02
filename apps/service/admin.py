@@ -198,7 +198,7 @@ class SaleProductInline(TabularInline):
 class SaleAdmin(ModelAdmin):
     list_display = get_model_fields(Sale)
     list_display_links = ("id", "name")
-    search_fields = ("name",)
+    search_fields = ("name_uz", "name_ru")
     list_filter = ("is_main", "is_visible", "discount_from", "discount_to")
     inlines = (SaleProductInline,)
     date_hierarchy = "created_at"

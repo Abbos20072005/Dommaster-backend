@@ -9,7 +9,7 @@ from ..serializers import SaleListSerializer, SaleSerializer, SaleProductReorder
 
 class SaleViewSet(AdminModelViewSet):
     filterset_class = SaleFilter
-    search_fields = ("name",)
+    search_fields = ("name_uz", "name_ru")
     ordering_fields = ("id", "name", "discount_from", "discount_to", "is_main", "is_visible", "created_at")
     ordering = ("-id",)
 

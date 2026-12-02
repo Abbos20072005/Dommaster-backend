@@ -2,7 +2,7 @@ from modeltranslation.translator import translator, TranslationOptions
 from .models import Product, ProductImage, Service, ProductCharacteristics, AddsBrands, Brand, ProductCategory, \
     ProductSubCategory, ProductItemCategory, ProductVariantGroup, ProductVariantItem, \
     ProductItemCategoryFilterSchema, ProductUnit, ProductBadge, ProductAttribute, ProductAttributeOption, \
-    ProductAttributeValue, HomeBlock, FilterPage
+    ProductAttributeValue, HomeBlock, FilterPage, Sale
 
 
 class ProductItemCategoryOption(TranslationOptions):
@@ -108,3 +108,10 @@ class FilterPageOption(TranslationOptions):
 
 
 translator.register(FilterPage, FilterPageOption)
+
+
+class SaleOption(TranslationOptions):
+    fields = ("name",)
+
+
+translator.register(Sale, SaleOption)
