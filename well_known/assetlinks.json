@@ -1,0 +1,14 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "uz.buildex.app",
+      "sha256_cert_fingerprints": [
+        "E5:60:A2:63:FD:6D:2E:5F:A8:1A:AD:96:62:04:1A:95:46:33:3E:43:78:40:D1:9C:D5:DC:82:E0:A7:A1:22:14",
+        "08:B4:0C:D0:E3:8D:3E:4D:3C:60:11:34:FA:B5:A2:46:BE:5D:4D:97:29:7F:2D:01:E3:84:FA:89:BD:C4:1E:9F",
+        "2A:78:F2:EB:98:1E:B3:2E:81:FF:E9:A4:94:F1:59:99:DB:9C:21:F3:AC:8A:CD:B0:37:45:A2:26:EA:10:74:30"
+      ]
+    }
+  }
+]
