@@ -2520,7 +2520,7 @@ class OrderViewSet(ViewSet):
             payment_method=payment_method,
         )
         return Response(
-            data={"result": payment_link, "order_id": order.id, "ok": True},
+            data={"result": payment_link, "order_id": order.id, "new_customer": order.new_customer, "ok": True},
             status=status.HTTP_201_CREATED,
         )
 

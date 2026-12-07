@@ -10,7 +10,7 @@ from apps.base.models import Promocodes, MarketBranch
 from django.conf import settings
 from .choices import ORDER_STATUS, PAYMENT_STATUS, DELIVERY_TYPE, PAYMENT_TYPE, CASH_PAYMENT_METHOD, ORDER_CHANNEL, \
     ORDER_PENDING, ORDER_CONFIRMED, ORDER_COLLECTING, ORDER_DELIVERING, ORDER_READY_FOR_PICKUP, ORDER_COMPLETED, \
-    ORDER_CANCELED, PAYMENT_ON_DELIVERY
+    ORDER_CANCELED, PAYMENT_ON_DELIVERY, PAYMENT_HOLD, PAYMENT_PAID, PAYMENT_CANCELLED
 from .catalog import ProductCategory
 from .product import Product, IKPU_VALIDATOR
 
@@ -98,6 +98,21 @@ class Order(BaseModel):
         """Ready for pickup and the deadline has passed (nobody came)."""
         return (self.status == self.READY_FOR_PICKUP and self.pickup_deadline is not None
                 and self.pickup_deadline < timezone.now())
+
+    @classmethod
+    def paid_q(cls):
+        """Orders the customer has paid for: card money held / charged, or an order paid on delivery
+        that was completed (its payment status often stays Pending). A refund / release is not paid."""
+        return (models.Q(payment_status__in=(PAYMENT_HOLD, PAYMENT_PAID))
+                | models.Q(status=ORDER_COMPLETED) & ~models.Q(payment_status=PAYMENT_CANCELLED))
+
+    @property
+    def new_customer(self):
+        """No earlier order of the customer is paid - GA4 `purchase.new_customer` (BLD-633).
+        Only earlier orders count, so the order's own payment never turns it to false."""
+        if not self.customer_id:
+            return False
+        return not Order.objects.filter(self.paid_q(), customer_id=self.customer_id, id__lt=self.id).exists()
 
     @classmethod
     def deadline_from(cls, ready_at):

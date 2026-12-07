@@ -489,7 +489,8 @@ class OTPViewSet(ViewSet):
         summary="OTP verification",
         description="OTP verification",
         request=OTPVerifySerializer(),
-        responses={200: OpenApiResponse(description="User verified")},
+        responses={200: OpenApiResponse(description="access_token, refresh_token, user_id (customer id as a "
+                                                    "string), is_new_user (true = first confirmed login)")},
         tags=["OTP"]
     )
     def otp_verify(self, request):
@@ -540,7 +541,9 @@ class OTPViewSet(ViewSet):
             record_activity(customer, CustomerActivity.Kind.LOGGED_IN, channel=platform)
 
         # send_notification_to_customer(customer.id)
-        return Response(data={"result": {"access_token": access_token, "refresh_token": refresh}, "ok": True},
+        # user_id / is_new_user = GA4 user_id and login vs sign_up of the site (BLD-633)
+        return Response(data={"result": {"access_token": access_token, "refresh_token": refresh,
+                                         "user_id": str(customer.id), "is_new_user": first_time}, "ok": True},
                         status=status.HTTP_200_OK)
 
     @extend_schema(

@@ -110,11 +110,18 @@ Javob `200`:
 {
   "result": {
     "access_token": "eyJhbGciOi...",
-    "refresh_token": "eyJhbGciOi..."
+    "refresh_token": "eyJhbGciOi...",
+    "user_id": "1234",
+    "is_new_user": true
   },
   "ok": true
 }
 ```
+
+| Maydon | Ma'nosi |
+|---|---|
+| `user_id` | Mijozning ichki ID'si, **string** (GA4 `user_id`). Telefon raqami emas. |
+| `is_new_user` | `true` — raqam shu kirishda birinchi marta tasdiqlandi (akkaunt yangi) → sayt `sign_up` yuboradi. `false` — oldin kirgan → `login`. |
 Keyingi so'rovlarda: `Authorization: Bearer <access_token>`.
 Muvaffaqiyatdan keyin userning barcha OTP'lari o'chadi (eski `otp_key`lar endi ishlamaydi).
 

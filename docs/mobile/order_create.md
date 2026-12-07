@@ -95,9 +95,12 @@ Muvaffaqiyatli → `201 Created`. `result` — to'lov havolasi (string) yoki `nu
 {
   "result": "https://my.click.uz/services/pay?service_id=...&merchant_id=...&amount=175000.0&transaction_param=123",
   "order_id": 123,
+  "new_customer": true,
   "ok": true
 }
 ```
+
+`new_customer` — mijozning oldingi buyurtmalarining birortasi ham to'lanmagan (GA4 `purchase.new_customer`). `GET order/<order_id>/` ham shu qiymatni qaytaradi — `analytics_flags_changes.md`.
 
 | `payment_type` | `result` | Buyurtma holati |
 | --- | --- | --- |

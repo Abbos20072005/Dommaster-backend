@@ -1120,12 +1120,15 @@ class OrderDetailSerializer(serializers.ModelSerializer):
     pickup_store = OrderPickupStoreSerializer(source="pickup_store_snapshot", read_only=True, allow_null=True,
                                         help_text="Pickup store as it was when the order was placed")
     pickup_expired = serializers.BooleanField(read_only=True, help_text="Ready for pickup and the deadline passed")
+    new_customer = serializers.BooleanField(read_only=True,
+                                            help_text="No earlier order of the customer is paid (GA4 purchase)")
 
     class Meta:
         model = Order
         fields = (
             "id",
             "status",
+            "new_customer",
             "promocode",
             "total_price",
             "delivery_type",
