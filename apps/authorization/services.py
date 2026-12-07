@@ -4,8 +4,12 @@ from django.conf import settings
 
 from exceptions.error_exception import CustomApiException
 from exceptions.error_messages import ErrorCodes
+from apps.integration.eskiz import EskizOTP
 from .models import OTP
+from .review import is_review_phone, review_code
 from .utils import otp_code_generator
+
+OTP_SMS_TEXT = "Код подтверждения для регистрации в приложение Buildex Go: {code}"
 
 
 def check_otp_limit(customer):
@@ -24,9 +28,11 @@ def create_otp(customer, resend=False, check_limit=True, channel=OTP.Channel.SMS
     if check_limit:
         check_otp_limit(customer)
 
-    otp = OTP.objects.create(customer_id=customer.id, otp_code=otp_code_generator(), resend=resend,
-                             channel=channel)
-    otp.expire_at = otp.created_at + timedelta(seconds=settings.OTP_LIFETIME_SECONDS)
+    review = is_review_phone(customer.phone_number)  # store review account: static code, longer life
+    otp = OTP.objects.create(customer_id=customer.id, otp_code=review_code() if review else otp_code_generator(),
+                             resend=resend, channel=channel)
+    lifetime = settings.REVIEW_OTP_LIFETIME_SECONDS if review else settings.OTP_LIFETIME_SECONDS
+    otp.expire_at = otp.created_at + timedelta(seconds=lifetime)
     otp.save(update_fields=["expire_at"])
 
     all_otp = OTP.objects.filter(customer_id=customer.id)
@@ -34,3 +40,10 @@ def create_otp(customer, resend=False, check_limit=True, channel=OTP.Channel.SMS
     if latest_otp and latest_otp.created_at < datetime.now() - timedelta(hours=12) and all_otp.count() >= 2:
         all_otp.exclude(otp_key=otp.otp_key).delete()
     return otp
+
+
+def send_otp_sms(phone, otp):
+    """SMS with the code; a store review number gets none (its code is the static one, see review.py)."""
+    if is_review_phone(phone):
+        return
+    EskizOTP.send_otp_service(phone, OTP_SMS_TEXT.format(code=otp.otp_code))

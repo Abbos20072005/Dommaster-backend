@@ -252,6 +252,14 @@ Muddatlar (default): access — 1 kun, refresh — 2 kun.
 
 ---
 
+## Store review (Google Play / App Store) test akkaunti
+
+Review qiluvchi uchun serverda (env) **test raqam + statik kod** sozlanadi: `REVIEW_PHONE_NUMBERS` (vergul bilan, `998XXXXXXXXX`) va `REVIEW_OTP_CODE` (5 xonali). Bu raqamga SMS ketmaydi, kod har doim o'sha statik kod, 10 daqiqa amal qiladi (`REVIEW_OTP_LIFETIME_SECONDS`).
+
+App tomonda **hech narsa o'zgarmaydi** — oddiy flow: `auth/phone/` → `otp/verify/` statik kod bilan. Raqam va kodni Play Console → *App access* ("All or some functionality is restricted" → instructions) ga yozing.
+
+---
+
 ## Tavsiya etilgan UI (kod kiritish ekrani)
 
 ```

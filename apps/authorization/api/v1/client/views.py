@@ -23,7 +23,7 @@ from .serializers import CustomerSerializer, LoginSerializer, RegisterSerializer
 from django.utils import timezone
 from apps.integration.eskiz import EskizOTP
 from utils.send_notification import send_notification_to_customer
-from apps.authorization.services import create_otp, check_otp_limit
+from apps.authorization.services import create_otp, check_otp_limit, send_otp_sms
 from apps.authorization.telegram_services import request_telegram_otp, is_telegram_linked, unlink_telegram, handle_telegram_update
 from apps.authorization.models import TelegramLink
 from django.conf import settings
@@ -77,7 +77,7 @@ class AuthViewSet(ViewSet):
                 phone_number=phone, registration_channel=platform_of(serializer.validated_data.get("platform")))
 
         otp = create_otp(customer)
-        EskizOTP.send_otp_service(phone, f"Код подтверждения для регистрации в приложение Buildex Go: {otp.otp_code}")
+        send_otp_sms(phone, otp)
 
         device_id = serializer.validated_data.get("device_id")
         if device_id:
@@ -581,7 +581,7 @@ class OTPViewSet(ViewSet):
         #     f'\nReset: {otp.resend}'
         #     f'\nexpires: {otp.expire_at}')
         # send_notification(message)
-        EskizOTP.send_otp_service(otp_check.customer.phone_number, f"Код подтверждения для регистрации в приложение Buildex Go: {otp.otp_code}")
+        send_otp_sms(otp_check.customer.phone_number, otp)
 
         return Response(data={"result": {"otp_key": otp.otp_key}, "ok": True}, status=status.HTTP_200_OK)
 

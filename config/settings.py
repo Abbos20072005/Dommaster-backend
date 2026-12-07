@@ -454,6 +454,12 @@ TELEGRAM_LINK_TOKEN_TTL_MINUTES = int(os.getenv("TELEGRAM_LINK_TOKEN_TTL_MINUTES
 # OTP code lifetime (SMS and Telegram)
 OTP_LIFETIME_SECONDS = int(os.getenv("OTP_LIFETIME_SECONDS") or 60)
 
+# store review (Google Play / App Store) test accounts: these numbers get no SMS, their OTP is always
+# REVIEW_OTP_CODE (5 digits) and lives REVIEW_OTP_LIFETIME_SECONDS; empty = off (apps/authorization/review.py)
+REVIEW_PHONE_NUMBERS = [n.strip() for n in os.getenv("REVIEW_PHONE_NUMBERS", "").split(",") if n.strip()]
+REVIEW_OTP_CODE = os.getenv("REVIEW_OTP_CODE", "").strip()
+REVIEW_OTP_LIFETIME_SECONDS = int(os.getenv("REVIEW_OTP_LIFETIME_SECONDS") or 600)
+
 SPECTACULAR_SETTINGS = {
     # client schema defaults; admin overrides TITLE/DESCRIPTION/SCHEMA_PATH_PREFIX in config/urls/swagger.py
     "TITLE": "Dommaster APIv1",
