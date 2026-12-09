@@ -9,6 +9,7 @@ from .models import Product, ProductCategory, ProductSubCategory, ProductItemCat
     ProductAttribute, ProductAttributeOption, ProductItemCategoryAttribute, ProductAttributeValue, Manager, \
     OrderComment, RelatedProduct, AlternativeProduct, CrossSellProduct, ProductModeration
 from .models import Project, OrderItemProjectChange, ProductCodeChange
+from .models.choices import PUBLISH_STATUS_PUBLISHED
 from .models import AssistantConversation, AssistantImageSearch, AssistantMessage
 from .signals import clear_category_filter_cache
 from unfold.admin import ModelAdmin, TabularInline
@@ -299,7 +300,16 @@ class ProductAdmin(ModelAdmin):
     )
     date_hierarchy = "created_at"
     list_per_page = 25
-    actions = [activate, deactivate]
+    actions = ["activate_published", deactivate]
+
+    @admin.action(description="Set selected as active")
+    def activate_published(self, request, queryset):
+        # update() skips Product.save(): only a published product may be active
+        updated = queryset.filter(publish_status=PUBLISH_STATUS_PUBLISHED).update(is_active=True)
+        skipped = queryset.exclude(publish_status=PUBLISH_STATUS_PUBLISHED).count()
+        messages.success(request, f"{updated} objects updated.")
+        if skipped:
+            messages.warning(request, f"{skipped} not published products skipped: publish them first.")
 
     def get_form(self, request, obj=None, **kwargs):
         form = super().get_form(request, obj, **kwargs)

@@ -16,7 +16,7 @@ from django.utils.html import linebreaks
 from apps.service.models import (
     Brand, Product, ProductCategory, ProductCharacteristics, ProductImage, ProductItemCategory, ProductSubCategory,
 )
-from apps.service.models.choices import PUBLISH_STATUS_DRAFT
+from apps.service.models.choices import PUBLISH_STATUS_DRAFT, PUBLISH_STATUS_PUBLISHED
 
 from .apply_audit_corrections import clean, named
 
@@ -158,7 +158,7 @@ class Command(BaseCommand):
             help='Path sheets ("Подкатегория" / "Предметная категория" columns): create the levels of a path that '
                  "are missing (ru name only, no image; a new top category is hidden).",
         )
-        parser.add_argument("--active", action="store_true", help="Create the products active (default: hidden).")
+        parser.add_argument("--active", action="store_true", help="Create the products published and active (default: hidden draft).")
         parser.add_argument("--dry-run", action="store_true", help="Roll everything back at the end.")
 
     def handle(self, *args, **options):
@@ -432,7 +432,7 @@ class Command(BaseCommand):
             short_description_ru=short_description, short_description_uz=short_description_uz, price=price,
             unit=UNITS.get(clean(row["unit"]).lower().rstrip("."), "pcs"), brand=brand,
             product_item_category=item_category, articul_code=articul or None,
-            is_active=active, erp_active=False, publish_status=PUBLISH_STATUS_DRAFT,
+            is_active=active, erp_active=False, publish_status=PUBLISH_STATUS_PUBLISHED if active else PUBLISH_STATUS_DRAFT,
         )
         product.save()
         ProductCharacteristics.objects.bulk_create([

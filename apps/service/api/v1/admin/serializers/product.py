@@ -5,6 +5,7 @@ from rest_framework import serializers
 from apps.service.models import Product, Brand, ProductModel, ProductBadge, ProductImage, ProductAttribute, \
     ProductAttributeValue, RelatedProduct, AlternativeProduct, CrossSellProduct, ProductModeration
 from apps.service.ikpu import CODE_FIELDS, set_product_codes
+from apps.service.models.choices import PUBLISH_STATUS_DRAFT, PUBLISH_STATUS_PUBLISHED
 from apps.service.moderation import on_publish_status_change
 from apps.service.product_filters import clear_category_filter_cache
 from utils.admin_serializers import RelationSerializer
@@ -221,6 +222,13 @@ class ProductSerializer(serializers.ModelSerializer):
         discount_price = attrs.get("discount_price", self.instance.discount_price if self.instance else None)
         if discount_price is not None and discount_price > price:
             raise serializers.ValidationError({"discount_price": "Must not be greater than price."})
+
+        # Product.save() keeps a product that is not published inactive; turning one on is refused, not ignored
+        publish_status = attrs.get("publish_status",
+                                   self.instance.publish_status if self.instance else PUBLISH_STATUS_DRAFT)
+        if (attrs.get("is_active") and publish_status != PUBLISH_STATUS_PUBLISHED
+                and not (self.instance and self.instance.is_active)):
+            raise serializers.ValidationError({"is_active": "Only a published product can be active: publish it first."})
 
         brand = attrs.get("brand", self.instance.brand if self.instance else None)
         if "product_model" in attrs:

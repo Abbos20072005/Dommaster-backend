@@ -17,6 +17,7 @@ from apps.service.models import (
     Cart, CartItem, Order, OrderItem, OrderItemProjectChange, Product, ProductCategory, ProductItemCategory, ProductSubCategory,
     Project,
 )
+from apps.service.models.choices import PUBLISH_STATUS_PUBLISHED
 from apps.service.pro import allocate
 
 D = Decimal
@@ -41,7 +42,7 @@ TEST_IKPU = "06901001001000001"
 def make_product(code, item_category, price, discount_price=None, ikpu_code=TEST_IKPU):
     return Product.objects.create(name=code, name_ru=code, name_uz=code, description="", product_code=code,
                                   product_item_category=item_category, price=price, discount_price=discount_price,
-                                  quantity=100, ikpu_code=ikpu_code)
+                                  quantity=100, ikpu_code=ikpu_code, publish_status=PUBLISH_STATUS_PUBLISHED)
 
 
 def make_order(customer, lines, **fields):

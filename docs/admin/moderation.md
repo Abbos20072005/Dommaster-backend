@@ -39,7 +39,7 @@ Mahsulot detalida (`GET products/{id}/`) oxirgi yuborish ko'rinadi — kontent j
 
 `null` — mahsulot hech qachon yuborilmagan.
 
-> `publish_status` hozircha hech qayerda mantiqqa ega emas: mijozlarga mahsulot ko'rinishini faqat `is_active` hal qiladi. Tasdiqlash `is_active` ga tegmaydi.
+> Mijozlarga mahsulot ko'rinadi = `publish_status: "published"` **va** `is_active: true` (BLD-663, `product_visibility_changes.md`). Tasdiqlash (approve) mahsulotni nashr qiladi va `is_active: true` qiladi; rad etish (reject) → draft, `is_active: false`.
 
 ---
 

@@ -25,7 +25,7 @@ Swagger: `/swagger/admin/` → **products**.
 1. **`POST products/`** — JSON body bilan mahsulot yaratiladi. Javob `201`, ichida `id`.
 2. **`POST products/{id}/images/`** — har bir rasm alohida so'rov bilan (multipart, maydon `image`). Rasmlarni **ketma-ket** yuboring (bittasi tugagach keyingisi), parallel emas: har yangi rasm ro'yxat oxiriga qo'shiladi, shuning uchun yuklash tartibi = rasmlar tartibi, **birinchi yuklangan rasm asosiy rasm** bo'ladi.
 3. **`POST products/{id}/images/reorder/`** — faqat foydalanuvchi formada tartibni o'zgartirgan bo'lsa yoki boshqa rasmni asosiy qilmoqchi bo'lsa.
-4. **`PATCH products/{id}/`** `{"is_active": true}` — mahsulot saytda / ilovada ko'rinishi uchun (yoki moderatsiyaga yuborish uchun `{"publish_status": "review"}`). Yangi mahsulot **yashirin** yaratiladi, pastga qarang.
+4. **`PATCH products/{id}/`** `{"publish_status": "published"}` — mahsulot saytda / ilovada ko'rinishi uchun (`is_active` o'zi `true` bo'ladi), yoki moderatsiyaga yuborish uchun `{"publish_status": "review"}`. Yangi mahsulot **yashirin** yaratiladi, pastga qarang.
 
 **Xato bo'lsa:** 1-qadam o'tdi, lekin rasm yuklashda xato chiqdi → mahsulot bazada allaqachon bor. Formani yana "yaratish" rejimida yubormang — ikkinchi nusxa paydo bo'ladi. Formani olingan `id` bilan tahrirlash rejimiga o'tkazing va faqat yuklanmagan rasmlarni qayta yuboring.
 
@@ -182,7 +182,7 @@ Bog'lanishlar (`brand`, `product_model`, `product_item_category`, `badges`, `att
 | `related_products` | id ro'yxati, ≤ 20 | `[]` | "birga xarid qilinadi" (mahsulot sahifasida) |
 | `alternative_products` | id ro'yxati, ≤ 20 | `[]` | "o'rniga olish mumkin" (mahsulot sahifasida) |
 | `cross_sell_products` | id ro'yxati, ≤ 20 | `[]` | savatda taklif qilinadi |
-| `is_active` | bool | **`false`** | saytda / ilovada ko'rinishi ("Holat": Faol / Qoralama) |
+| `is_active` | bool | **`false`** | saytda / ilovada ko'rinishi; faqat `published` mahsulotda `true` bo'la oladi (draft / review + `true` → 400), nashr qilinganda o'zi `true` bo'ladi — `product_visibility_changes.md` |
 | `erp_active` | bool | `false` | 1C dagi faollik belgisi (faqat ko'rsatish uchun) |
 | `publish_status` | `draft` / `review` / `published` | `draft` | `review` → moderatsiya navbatiga tushadi |
 | `purchasable` | bool | `false` | "Sotib olish mumkin" belgisi |
@@ -196,7 +196,7 @@ Bog'liq mahsulot ro'yxatlarida (`related_products`, ...) ro'yxat tartibi = saytd
 
 ### Muhim
 
-- **Yangi mahsulot yashirin yaratiladi** (`is_active: false`), agar `is_active` yuborilmasa. Rasmlar yuklangandan keyin `PATCH products/{id}/` `{"is_active": true}`. `is_active: true` ni darhol `POST` da ham yuborish mumkin, lekin unda mahsulot rasmsiz holda bir zum ko'rinib turadi.
+- **Yangi mahsulot yashirin yaratiladi** (`draft`, `is_active: false`). Saytda ko'rinadi = `publish_status: "published"` **va** `is_active: true` (BLD-663). Rasmlar yuklangandan keyin `PATCH products/{id}/` `{"publish_status": "published"}` (`is_active` o'zi `true` bo'ladi). `publish_status: "published"` ni darhol `POST` da ham yuborish mumkin, lekin unda mahsulot rasmsiz holda bir zum ko'rinib turadi. Draft mahsulotga `is_active: true` → 400.
 - **`product_code` yubormang.** Paneldan yaratilgan mahsulot 1C bilan bog'lanmaydi: keyinchalik 1C shu tovarni o'z kodi bilan yuborsa, u **ikkinchi alohida kartochka** bo'lib qo'shiladi. Kodni faqat 1C dagi kod aniq ma'lum bo'lsa kiriting.
 - Moderatsiya: `publish_status: "review"` bilan yaratilsa mahsulot "Moderatsiya" navbatiga tushadi. Tasdiqlash uchun nom uz / ru, tavsif uz / ru, kamida 1 rasm, predmet kategoriya, brend va majburiy (`is_required`) atributlar to'ldirilgan bo'lishi kerak — shuning uchun odatda `draft` bilan yaratib, rasmlardan keyin `review` ga o'tkaziladi.
 
@@ -367,7 +367,7 @@ Xatolar: `400 {"ids": ["Not found: [17]"]}` — id shu mahsulotning rasmi emas; 
 
 ## 5. Frontda qilinadigan ishlar
 
-1. "Saqlash" (yangi mahsulot): `POST products/` → javobdagi `id` ni saqlang → rasmlarni `POST products/{id}/images/` bilan ketma-ket yuklang → tartib o'zgargan bo'lsa `reorder/` → kerak bo'lsa `PATCH {"is_active": true}`.
+1. "Saqlash" (yangi mahsulot): `POST products/` → javobdagi `id` ni saqlang → rasmlarni `POST products/{id}/images/` bilan ketma-ket yuklang → tartib o'zgargan bo'lsa `reorder/` → kerak bo'lsa `PATCH {"publish_status": "published"}`.
 2. `POST` muvaffaqiyatli bo'lgach forma tahrirlash rejimiga o'tsin (keyingi saqlashlar `PATCH products/{id}/`), shunda xato / qayta bosishda ikkinchi mahsulot yaratilmaydi.
 3. Predmet kategoriya tanlanganda `GET item-categories/{id}/attributes/` dan xarakteristika maydonlarini chizing; kategoriya o'zgarsa eski qiymatlarni tozalang.
 4. Model ro'yxatini tanlangan brend bo'yicha yuklang; brend o'zgarsa modelni tozalang.

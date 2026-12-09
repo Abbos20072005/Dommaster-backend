@@ -81,8 +81,9 @@ class StatusesTest(TestCase):
         for publish_status, is_active, n in (("draft", True, 3), ("draft", False, 1), ("review", True, 1),
                                              ("published", True, 2), ("published", False, 1)):
             for i in range(n):
-                Product.objects.create(name=f"{publish_status} {is_active} {i}", publish_status=publish_status,
-                                       is_active=is_active)
+                # update(): save() would not keep a draft active (BLD-663) — rows written before the rule
+                product = Product.objects.create(name=f"{publish_status} {is_active} {i}")
+                Product.objects.filter(pk=product.pk).update(publish_status=publish_status, is_active=is_active)
         response = self.client.get(PRODUCTS_URL)
         self.assertEqual(response.status_code, 200, response.content)
         data = response.json()

@@ -10,7 +10,7 @@ from abstract_model.base_model import BaseModel
 from utils.price import round_price_up
 from apps.base.models import MarketBranch
 from .catalog import Brand, ProductModel, ProductItemCategory, ProductAttribute, SeoFieldsMixin
-from .choices import PUBLISH_STATUS, PUBLISH_STATUS_DRAFT
+from .choices import PUBLISH_STATUS, PUBLISH_STATUS_DRAFT, PUBLISH_STATUS_PUBLISHED
 
 
 # IKPU (MXIK) = the 17-digit tax class code of tasnif.soliq.uz the fiscal receipt needs for every item
@@ -81,11 +81,35 @@ class Product(SeoFieldsMixin, BaseModel):
     def __str__(self):
         return self.name
 
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        instance._saved_publish_status = instance.__dict__.get("publish_status")
+        return instance
+
+    def apply_visibility_rule(self, update_fields=None):
+        """Shown on the site = published and `is_active` (BLD-663): a product that is not published is never active,
+        one that becomes published (or is created published) turns active. Returns the update_fields to save."""
+        if update_fields is not None:
+            update_fields = set(update_fields)
+            if not update_fields & {"publish_status", "is_active"}:
+                return update_fields
+            update_fields |= {"publish_status", "is_active"}
+        if self.publish_status != PUBLISH_STATUS_PUBLISHED:
+            self.is_active = False
+        elif self._state.adding or getattr(self, "_saved_publish_status", None) != PUBLISH_STATUS_PUBLISHED:
+            self.is_active = True
+        return update_fields
+
     def save(self, *args, **kwargs):
         # prices are stored rounded up to 100 so'm (`utils.price`); 1C's price list uses update() and rounds itself
         self.price = round_price_up(self.price)
         self.discount_price = round_price_up(self.discount_price)
+        update_fields = self.apply_visibility_rule(kwargs.get("update_fields"))
+        if update_fields is not None:
+            kwargs["update_fields"] = update_fields
         super().save(*args, **kwargs)
+        self._saved_publish_status = self.publish_status
 
     def get_breadcrumbs(self, language="ru"):
         from apps.service.utils import build_breadcrumbs

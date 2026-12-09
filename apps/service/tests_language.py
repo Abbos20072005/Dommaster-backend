@@ -60,7 +60,7 @@ class ClientLanguageTests(ApiTestCase):
         # the slug is generated from the name of each language when the product is created
         product = Product.objects.create(name="Shurupovert", name_uz="Shurupovert", name_ru="Шуруповёрт",
                                          description="", product_code="P3", price=1000, quantity=5,
-                                         product_item_category=self.item_category)
+                                         product_item_category=self.item_category, publish_status="published")
         self.assertNotEqual(product.slug_uz, product.slug_ru)
         self.assertEqual(self.get(f"/api/v1/products/{product.id}/", "uz")["slug"], product.slug_uz)
         self.assertEqual(self.get(f"/api/v1/products/{product.id}/", "ru")["slug"], product.slug_ru)
