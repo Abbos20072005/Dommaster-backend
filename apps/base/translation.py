@@ -11,7 +11,7 @@ class PromocodesOption(TranslationOptions):
 
 
 class NewsOption(TranslationOptions):
-    fields = ("title", "description")
+    fields = ("title", "description", "slug", "author_name", "author_position")
 
 
 class BannerOption(TranslationOptions):

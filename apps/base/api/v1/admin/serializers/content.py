@@ -10,16 +10,33 @@ REQUIRED = {"required": True, "allow_null": False, "allow_blank": False}
 class NewsListSerializer(serializers.ModelSerializer):
     class Meta:
         model = News
-        fields = ("id", "title", "title_uz", "title_ru", "image", "created_at", "updated_at")
+        fields = ("id", "title", "title_uz", "title_ru", "image", "slug_uz", "slug_ru", "created_at",
+                  "updated_at")
 
 
 class NewsSerializer(serializers.ModelSerializer):
     class Meta:
         model = News
         fields = ("id", "title", "title_uz", "title_ru", "description", "description_uz",
-                  "description_ru", "image", "created_at", "updated_at")
+                  "description_ru", "image", "slug_uz", "slug_ru", "author_name_uz", "author_name_ru",
+                  "author_position_uz", "author_position_ru", "created_at", "updated_at")
         read_only_fields = ("title", "description", "created_at", "updated_at")
-        extra_kwargs = {"title_ru": REQUIRED, "description_ru": REQUIRED}
+        extra_kwargs = {
+            "title_ru": REQUIRED, "description_ru": REQUIRED,
+            "slug_uz": {"help_text": "Empty = generated from the title: <title>-<id>"},
+            "slug_ru": {"help_text": "Empty = generated from the title: <title>-<id>"},
+            "author_name_uz": {"allow_null": False},
+            "author_name_ru": {"allow_null": False},
+            "author_position_uz": {"allow_null": False},
+            "author_position_ru": {"allow_null": False},
+        }
+
+    def validate_slug_uz(self, value):
+        # unique column: an empty slug is NULL, so save() generates it again
+        return value or None
+
+    def validate_slug_ru(self, value):
+        return value or None
 
     def update(self, instance, validated_data):
         old = instance.image if "image" in validated_data else None

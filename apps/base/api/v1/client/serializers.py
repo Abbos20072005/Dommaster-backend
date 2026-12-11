@@ -10,27 +10,43 @@ class DeleteButtonSerializer(serializers.Serializer):
     is_deleted = serializers.BooleanField()
 
 
+class NewsAuthorSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    position = serializers.CharField(help_text='"" when not set')
+
+
 class NewsSerializer(serializers.ModelSerializer):
     class Meta:
         model = News
         fields = (
             "id",
             "title",
+            "slug",
             "image",
-            "created_at"
+            "created_at",
+            "updated_at",
         )
 
 class NewsDetailSerializer(serializers.ModelSerializer):
+    author = serializers.SerializerMethodField(help_text="null when the news has no author")
 
     class Meta:
         model = News
         fields = (
             "id",
             "title",
+            "slug",
             "description",
+            "image",
+            "author",
             "created_at",
             "updated_at",
         )
+
+    def get_author(self, obj) -> NewsAuthorSerializer(allow_null=True):
+        if not obj.author_name:
+            return None
+        return {"name": obj.author_name, "position": obj.author_position or ""}
 
 class ArticlesSerializer(serializers.ModelSerializer):
     class Meta:
@@ -288,8 +304,8 @@ class StoreSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = MarketBranch
-        fields = ("id", "name", "address", "landmark", "phone", "photo", "latitude", "longitude", "schedule",
-                  "is_open_now", "closes_at", "next_open", "sort_order")
+        fields = ("id", "name", "address", "landmark", "phone", "email", "photo", "latitude", "longitude",
+                  "schedule", "is_open_now", "closes_at", "next_open", "sort_order")
 
     def get_address(self, obj) -> str:
         # nullable column, but the JSON has always carried a string

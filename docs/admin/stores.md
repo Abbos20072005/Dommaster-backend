@@ -30,6 +30,7 @@ JSON yoki multipart (`image` fayli bilan; multipart'da `schedule` — JSON strin
 | `landmark_uz`, `landmark_ru` | yo'q | mo'ljal (ориентир), `""` = yo'q |
 | `branch_type` | — | `0` Showroom, `1` Market (default), `2` Warehouse |
 | `phone_number` | yo'q | telefon (format tekshirilmaydi) |
+| `email` | yo'q | do'kon emaili, `""` = yo'q; noto'g'ri format → 400 `{"email": [...]}`. 1C yubormaydi |
 | `image` | yo'q | bitta rasm; almashtirilsa / tozalansa / filial o'chirilsa eski fayl o'chadi |
 | `latitude`, `longitude` | yo'q | yuborilsa — O'zbekiston hududida: kenglik 37.1…45.6, uzunlik 55.9…73.2 |
 | `schedule` | yo'q (default: har kuni 09:00–18:00) | 7 kun, pastga qarang |

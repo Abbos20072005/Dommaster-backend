@@ -1,6 +1,7 @@
 import uuid
 from datetime import time, timedelta
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
@@ -9,6 +10,7 @@ from apps.authorization.models import Customer, FcmToken
 from ckeditor_uploader.fields import RichTextUploadingField
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.fields import GenericForeignKey
+from utils.slug import slug_with_id
 
 BRANCH_TYPE_CHOICES = (
     (0, "Showroom"),
@@ -35,6 +37,7 @@ class MarketBranch(BaseModel):
     landmark = models.CharField(max_length=255, blank=True, default="", verbose_name="Ориентир")
     description = RichTextUploadingField(blank=True, null=True, verbose_name="Описание")
     phone_number = models.CharField(max_length=20, blank=True, null=True, verbose_name="Номер телефона")
+    email = models.EmailField(blank=True, default="", verbose_name="Электронная почта")
     image = models.ImageField(upload_to="branch/image/", blank=True, null=True, verbose_name="Изображение")
     is_active = models.BooleanField(default=True, verbose_name="Активен")
     position = models.IntegerField(default=0, verbose_name="Позиция")
@@ -378,12 +381,44 @@ class AboutUs(BaseModel):
 
 
 class News(BaseModel):
+    # the slug ends with `-<id>`: an old `/blogs/<id>` URL and a hand-changed slug are still found by the id
+    SLUG_WITH_ID = True
+
     title = models.CharField(max_length=450, verbose_name="Заголовок")
     description = RichTextUploadingField(verbose_name="Описание")
     image = models.ImageField(upload_to="news/", verbose_name="Изображение")
+    # translated (`slug_uz` / `slug_ru`); an empty one is generated from the title on save
+    slug = models.SlugField(max_length=500, unique=True, null=True, blank=True, verbose_name="Slug")
+    author_name = models.CharField(max_length=255, blank=True, default="", verbose_name="Автор")
+    author_position = models.CharField(max_length=255, blank=True, default="", verbose_name="Должность автора")
 
     def __str__(self):
         return str(self.id)
+
+    def fill_slugs(self):
+        """Generate the empty `slug_<lang>` columns (`<title>-<id>`); returns the fields it filled."""
+        filled = []
+        for language in settings.MODELTRANSLATION_LANGUAGES:
+            field = f"slug_{language}"
+            if getattr(self, field, None):
+                continue
+            title = getattr(self, f"title_{language}", None) or getattr(self, "title_ru", None) or self.title
+            setattr(self, field, slug_with_id(News, title, self.pk, field=field, fallback="news"))
+            filled.append(field)
+        return filled
+
+    def save(self, *args, **kwargs):
+        creating = self.pk is None
+        if not creating:
+            filled = self.fill_slugs()
+            if filled and kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = list(kwargs["update_fields"]) + filled
+        super().save(*args, **kwargs)
+        if creating:
+            # the slug needs the id
+            filled = self.fill_slugs()
+            if filled:
+                super().save(update_fields=filled)
 
     class Meta:
         verbose_name = "Новость"

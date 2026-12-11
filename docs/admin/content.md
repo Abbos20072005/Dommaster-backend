@@ -39,6 +39,12 @@ Uchala ro'yxatda umumiy:
   "description_uz": "<p>Tafsilotlar ichida.</p>",
   "description_ru": "<p>Подробности внутри.</p>",
   "image": "https://.../media/news/filial.png",
+  "slug_uz": "yangi-filial-ochildi-5",
+  "slug_ru": "otkrytie-novogo-filiala-5",
+  "author_name_uz": "Bekzod Karimov",
+  "author_name_ru": "Бекзод Каримов",
+  "author_position_uz": "Bosh muhandis",
+  "author_position_ru": "Главный инженер",
   "created_at": "2026-10-02T15:14:26",
   "updated_at": "2026-10-02T15:14:26"
 }
@@ -51,6 +57,9 @@ Uchala ro'yxatda umumiy:
 | `description_ru` * | majburiy, HTML (rich text) |
 | `description_uz` | ixtiyoriy, HTML |
 | `image` * | rasm, yaratishda majburiy (multipart); keyin o'chirib bo'lmaydi, faqat almashtiriladi |
+| `slug_uz`, `slug_ru` | ixtiyoriy, sayt manzili `/<til>/blogs/<slug>`. Bo'sh / yuborilmasa sarlavhadan avtomatik yasaladi: `<sarlavha>-<id>` (uz sarlavha bo'sh bo'lsa ru'dan). Faqat lotin harf, raqam, `-`, `_`; har til ustunida unikal (takror → 400 `{"slug_ru": [...]}`). Sarlavha o'zgarsa slug **o'zgarmaydi**. Qo'lda o'zgartirilsa eski manzil ham ishlaydi (sayt yangisiga 301 qiladi) |
+| `author_name_uz`, `author_name_ru` | ixtiyoriy, muallif ismi (`""` = muallif yo'q; uz bo'sh bo'lsa saytda ru ko'rinadi) |
+| `author_position_uz`, `author_position_ru` | ixtiyoriy, muallif lavozimi |
 
 Faqat o'qiladi: `id`, `title`, `description` (joriy tildagi qiymat), `created_at`, `updated_at`.
 
@@ -80,6 +89,8 @@ Rasm o'zgarmasa `PATCH` ni JSON bilan yuborish mumkin:
       "title_uz": "Yangi filial ochildi",
       "title_ru": "Открытие нового филиала",
       "image": "https://.../media/news/filial.png",
+      "slug_uz": "yangi-filial-ochildi-5",
+      "slug_ru": "otkrytie-novogo-filiala-5",
       "created_at": "2026-10-02T15:14:26",
       "updated_at": "2026-10-02T15:14:26"
     }

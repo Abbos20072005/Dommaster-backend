@@ -40,7 +40,7 @@ qo'shimcha so'rovsiz shu ro'yxatdan quramiz:
 GET /api/v1/seo/resolve/?type=<type>&slug=<slug>
 ```
 
-`type`: `product | category | sub_category | item_category | brand`. Til — `Accept-Language` dan.
+`type`: `product | category | sub_category | item_category | brand | news`. Til — `Accept-Language` dan.
 
 Javob:
 
@@ -52,7 +52,7 @@ Javob:
 | --- | --- |
 | `current` | slug joriy — sahifani shu manzilda ochadi |
 | `moved` | slug eski/o'zgargan — `result.slug` (joriy slug) ga **301** qiladi |
-| `gone` | (faqat tovar) tovar yashirilgan yoki o'chirilgan — `redirect` bo'lsa unga **301**, `redirect: null` bo'lsa **410** |
+| `gone` | tovar yashirilgan yoki o'chirilgan — `redirect` bo'lsa unga **301**, `redirect: null` bo'lsa **410**; o'chirilgan yangilik — doim `redirect: null` → **410** |
 | `not_found` | bunday slug (va tarixda ham) yo'q — **404** |
 
 `redirect` faqat `gone` da to'ladi, boshqa holatlarda `null`.
@@ -65,6 +65,11 @@ Kategoriya va brend slug'i nom o'zgarsa ham o'zgarmaydi; qo'lda o'zgartirilsa es
 → `…-asfora-10-a-antratsit-571`). Tovarning tarixi yo'q — eski slug **oxiridagi id** bo'yicha topiladi va
 `moved` + joriy `slug` qaytadi. Shuning uchun eski tovar manzili ham 301 bo'ladi, 404 emas. Tovar **faqat
 id** bilan ham topiladi (`slug=571` — eski `/product/<id>` havolalari, merchant feed'lar uchun).
+
+**Yangilik (blog)** slug'i ham `<sarlavha>-<id>` (`kak-vybrat-tsement-11`), har tilda o'zi. Eski raqamli
+manzil `/ru/blogs/11` → `slug=11` → `moved` + joriy slug (bitta 301). Admin slug'ni qo'lda o'zgartirsa eski
+slug ham oxiridagi id bo'yicha topiladi (`moved`); slug'ida id yo'q eski qo'lda yozilgan slug esa topilmaydi.
+Yangilik sarlavhasi o'zgarsa slug o'zgarmaydi.
 
 ### O'chirilgan / yashirilgan tovar (`gone`)
 

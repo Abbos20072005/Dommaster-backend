@@ -32,7 +32,7 @@ class MarketBranchSerializer(serializers.ModelSerializer):
         fields = ("id", "name", "name_uz", "name_ru", "location_name", "location_name_uz",
                   "location_name_ru", "address", "address_uz", "address_ru", "landmark_uz", "landmark_ru",
                   "branch_type", "latitude", "longitude", "working_hours", "schedule", "is_open_now",
-                  "description_uz", "description_ru", "phone_number", "image", "is_active", "position", "code",
+                  "description_uz", "description_ru", "phone_number", "email", "image", "is_active", "position", "code",
                   "orders_count", "created_at", "updated_at")
         read_only_fields = ("name", "location_name", "address", "created_at", "updated_at")
         extra_kwargs = {

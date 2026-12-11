@@ -2724,14 +2724,15 @@ class SeoRedirectViewSet(ViewSet):
         description=(
             "Given an entity type and a slug (in the request language), tell the site whether the slug is live "
             "or an old one. `status`: `current` = serve the page; `moved` = 301 to `slug` (the current one); "
-            "`gone` (products only: hidden or deleted) = 301 to `redirect` (`{type, id, slug, breadcrumbs}`: a "
-            "hand-picked alternative product, else the nearest active category level), 410 when `redirect` is "
-            "null; `not_found` = 404. A product is also found by its id (`slug=123` or the `-123` end). "
+            "`gone` (a hidden or deleted product, a deleted news) = 301 to `redirect` (`{type, id, slug, breadcrumbs}`: "
+            "a hand-picked alternative product, else the nearest active category level), 410 when `redirect` is "
+            "null (always for news); `not_found` = 404. A product / news is also found by its id (`slug=123` or "
+            "the `-123` end) — the old `/blogs/<id>` URL gives `moved`. "
             "Lets the site honour renamed / old / removed URLs (BLD-243, BLD-270)."
         ),
         parameters=[
             OpenApiParameter(name="type", location=OpenApiParameter.QUERY, type=OpenApiTypes.STR, required=True,
-                             description="product | category | sub_category | item_category | brand"),
+                             description="product | category | sub_category | item_category | brand | news"),
             OpenApiParameter(name="slug", location=OpenApiParameter.QUERY, type=OpenApiTypes.STR, required=True),
         ],
         responses={200: OpenApiResponse(description="{status, type, id, slug, redirect}")},
@@ -2742,7 +2743,7 @@ class SeoRedirectViewSet(ViewSet):
         slug = (request.query_params.get("slug") or "").strip()
         if entity_type not in seo_redirects.ENTITY_TYPES or not slug:
             raise CustomApiException(error_code=ErrorCodes.VALIDATION_FAILED,
-                                     message={"type": "product|category|sub_category|item_category|brand",
+                                     message={"type": "|".join(seo_redirects.ENTITY_TYPES),
                                               "slug": "required"})
         result = seo_redirects.resolve(entity_type, slug, request_language(request))
         if result is None:

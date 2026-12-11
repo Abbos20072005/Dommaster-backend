@@ -26,6 +26,7 @@ Token kerak emas. Matnlar `Accept-Language` tilida (`uz` / `ru`, boshqasi → `r
       "address": "Bunyodkor ko'chasi 1",
       "landmark": "Chilonzor metro yonida",
       "phone": "+998901234567",
+      "email": "chilonzor@buildex.uz",
       "photo": "https://.../media/branch/image/chilonzor.jpg",
       "latitude": 41.28,
       "longitude": 69.2,
@@ -53,6 +54,7 @@ Token kerak emas. Matnlar `Accept-Language` tilida (`uz` / `ru`, boshqasi → `r
 | `address` | manzil, so'rov tilida (bo'sh uz matni ru'ga tushadi); bo'lmasa `""` |
 | `landmark` | mo'ljal (ориентир), bo'sh bo'lishi mumkin (`""`) |
 | `phone` | telefon yoki `null` |
+| `email` | do'kon emaili, yo'q bo'lsa `""` |
 | `photo` | bitta rasm yoki `null` |
 | `schedule` | doim 7 qator, `day`: `0` dushanba … `6` yakshanba. Yopiq kun — `is_open: false`, vaqtlar `null` |
 | `is_open_now` | jadval bo'yicha **Toshkent vaqtida** hozir ochiqmi (server hisoblaydi) |

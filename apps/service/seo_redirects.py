@@ -2,18 +2,20 @@
 
 A slug is per language. When SeoFieldsMixin.save() sees a `slug_<lang>` change, it calls `record_change`
 to keep the old value. The client `seo/resolve/` endpoint calls `resolve` so the site can 301 an old or
-renamed URL to the product / brand / category's current slug.
+renamed URL to the product / brand / category / news' current slug.
 
 Products keep no history: their slug ends with `-<id>` and follows a rename, so an old product slug is
-resolved by that id. A hidden or deleted product is `gone`: the site 301s it to `redirect` (a hand-picked
-alternative, else the nearest active category) or answers 410 when there is none. Deleted products / news are
-remembered in DeletedObject (`record_deletion`, called by a pre_delete signal).
+resolved by that id; a news slug ends with `-<id>` too (the old `/blogs/<id>` URL = a bare id). A hidden or
+deleted product is `gone`: the site 301s it to `redirect` (a hand-picked alternative, else the nearest active
+category) or answers 410 when there is none; a deleted news is `gone` with no redirect (410). Deleted
+products / news are remembered in DeletedObject (`record_deletion`, called by a pre_delete signal).
 """
 import re
 
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 
+from apps.base.models import News
 from .models import (AlternativeProduct, Brand, DeletedObject, Product, ProductCategory, ProductItemCategory,
                      ProductSubCategory, SlugHistory)
 from .utils import build_breadcrumbs
@@ -29,6 +31,7 @@ ENTITY_TYPES = {
     "sub_category": ProductSubCategory,
     "item_category": ProductItemCategory,
     "brand": Brand,
+    "news": News,
 }
 
 
@@ -36,6 +39,8 @@ def _visible_queryset(model):
     """Only objects a client page would actually serve."""
     if model is Brand:
         return model.objects.filter(is_visible=True)
+    if model is News:
+        return model.objects.all()
     return model.objects.filter(is_active=True)
 
 
@@ -143,4 +148,6 @@ def resolve(entity_type, slug, language):
             return {"status": "moved", "type": entity_type, "id": obj.pk, "slug": current, "redirect": None}
     if model is Product:
         return _gone_product(slug, field, language)
+    if model is News and match and deleted_row(News, int(match.group(1))):
+        return {"status": "gone", "type": entity_type, "id": int(match.group(1)), "slug": None, "redirect": None}
     return None
