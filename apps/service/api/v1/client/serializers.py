@@ -9,7 +9,7 @@ from apps.service.models import Product, ProductCategory, ProductItemCategory, P
     RecentlyViewedProducts, Service, CommentReply, CommentImages, QuestionsReply, \
     ProductVariantGroup, ProductVariantItem, ProductItemCategoryFilterSchema, HomeBlock, FilterPage, ORDER_CHANNEL
 from apps.service.models.choices import PAYMENT_ON_DELIVERY
-from apps.service import catalog_export, feed, product_links
+from apps.service import catalog_export, feed, merchant_feed, product_links
 from apps.service.attributes import display_value, product_attribute_values, request_language
 from exceptions.error_exception import CustomApiException
 from exceptions.error_messages import ErrorCodes
@@ -601,10 +601,19 @@ class ProductDetailSerializer(ProductAnnotationMixin, ProductAttributesMixin, Tr
     length = serializers.DecimalField(max_digits=10, decimal_places=3)
     width = serializers.DecimalField(max_digits=10, decimal_places=3)
     height = serializers.DecimalField(max_digits=10, decimal_places=3)
+    gtin = serializers.SerializerMethodField(
+        help_text="The 1C barcode when it is a real GTIN (8 / 12 / 13 / 14 digits, check digit), else null")
+    mpn = serializers.SerializerMethodField(help_text="Manufacturer's articul from 1C, null when empty")
     updated_at = serializers.DateTimeField(read_only=True)
 
     def get_name_ru(self, obj) -> str:
         return catalog_export.ru_name(obj)
+
+    def get_gtin(self, obj) -> str | None:
+        return merchant_feed.valid_gtin(obj.barcode)
+
+    def get_mpn(self, obj) -> str | None:
+        return (obj.articul_code or "").strip() or None
 
     def get_breadcrumbs(self, obj):
         return obj.get_breadcrumbs(self.get_language())
