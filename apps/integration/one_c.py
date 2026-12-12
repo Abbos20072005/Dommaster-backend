@@ -30,6 +30,15 @@ INTEGRATION_API_KEY = os.getenv("INTEGRATION_1C_API_KEY", "default-1c-api-key-ch
 
 NUMERIC_UNITS = {"kg", "g", "l", "m", "sm", "cm", "mm", "kw", "w", "v", "a"}
 
+# `warehouse_create` field -> the column it lands in (the plain translated `address` = `address_ru`, 1C writes in the
+# default language): set by 1C only while the stored value is empty, after that the admin panel owns it (BLD-676).
+ADMIN_OWNED_BRANCH_FIELDS = {
+    "address": "address_ru",
+    "latitude": "latitude",
+    "longitude": "longitude",
+    "phone_number": "phone_number",
+}
+
 
 def decode_base64_image(base64_string):
     try:
@@ -972,6 +981,13 @@ class OneCIntegrationViewSet(ViewSet):
                 branch_defaults[field] = data[field]
 
         with transaction.atomic():
+            existing = MarketBranch.objects.select_for_update().filter(code=warehouse_code).first()
+            if existing is not None:
+                # The store's address / coordinates / phone are entered in the admin panel (BLD-676): 1C fills them
+                # only while they are empty and never overwrites them.
+                for field, column in ADMIN_OWNED_BRANCH_FIELDS.items():
+                    if field in branch_defaults and getattr(existing, column) not in (None, ""):
+                        branch_defaults.pop(field)
             branch, created = MarketBranch.objects.update_or_create(
                 code=warehouse_code,
                 defaults=branch_defaults,

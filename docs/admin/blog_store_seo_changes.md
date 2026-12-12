@@ -28,8 +28,9 @@ Tavsiya: slug oxiridagi `-<id>` ni qoldiring.
 Saytdagi do'kon schema'si (Google / Yandex xaritalari) shu maydonlardan olinadi: `address_uz` / `address_ru`
 (to'liq ko'cha manzili), `latitude` / `longitude` (aniq nuqta), `phone_number`, `email`, `schedule`.
 
-> 1C ombor kartasini qayta yuborganda nom, tur va o'zi yuborgan manzil (`address_ru`), koordinata, telefonni
-> qayta yozadi. `email`, `schedule`, `address_uz`, `landmark_*` ni 1C yubormaydi — ular saqlanadi.
+> 1C ombor kartasini qayta yuborganda nom va turni qayta yozadi. Manzil (`address_ru`), koordinata va telefonni
+> 1C faqat ular bo'sh bo'lsa to'ldiradi — panelda kiritilgan qiymat saqlanadi (11.12). `email`, `schedule`,
+> `address_uz`, `landmark_*` ni 1C yubormaydi — ular ham saqlanadi.
 
 ## Panelda qilinadigan ishlar
 

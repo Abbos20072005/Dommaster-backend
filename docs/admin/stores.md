@@ -6,7 +6,7 @@ Swagger: `/swagger/admin/` → **branches**, **orders**.
 
 > **Migratsiyadan keyin bir marta:** `manage.py backfill_branch_address` — migratsiya 0031 `address_uz` / `address_ru` ustunlarini bo'sh qo'shadi, eski yagona `address` esa faqat shu buyruq bilan `address_ru`ga ko'chiriladi. Ishlatilmasa filiallar manzilsiz ko'rinadi. `address_uz` ataylab bo'sh qoladi — bo'sh uz matni ru'ga tushadi, kontent jamoasi qaysi filial tarjima kutayotganini ko'radi. Qayta ishlatish xavfsiz (`--dry-run` bor).
 
-> Filiallarni **1C ham yaratadi va yangilaydi** (`code` = 1C ombor kodi). 1C ombor kartasini qayta yuborganda nomni (`name_uz` va `name_ru` ikkalasini ham ombor nomi bilan), turini va o'zi yuborgan maydonlarni (manzil, koordinata, telefon, `working_hours`, tavsif, `is_active`, `position`) qayta yozadi. `schedule`, `landmark_*`, `address_uz` va rasmni 1C yubormaydi — ular saqlanadi. 1C yuborgan manzil `address_ru`ga tushadi (`address` ustuni ham yoziladi).
+> Filiallarni **1C ham yaratadi va yangilaydi** (`code` = 1C ombor kodi). 1C ombor kartasini qayta yuborganda nomni (`name_uz` va `name_ru` ikkalasini ham ombor nomi bilan), turini va o'zi yuborgan maydonlarni (`working_hours`, tavsif, `is_active`, `position`) qayta yozadi. **Manzil (`address_ru`), koordinata va telefonni 1C faqat ular bo'sh bo'lsa to'ldiradi** — panelda kiritilgan qiymatni hech qachon ustidan yozmaydi (11.12, BLD-676). `schedule`, `landmark_*`, `address_uz`, `email` va rasmni 1C yubormaydi — ular saqlanadi. 1C yuborgan manzil `address_ru`ga tushadi (`address` ustuni ham yoziladi).
 
 ---
 
