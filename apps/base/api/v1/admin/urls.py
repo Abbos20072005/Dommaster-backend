@@ -1,6 +1,7 @@
+from django.urls import path
 from rest_framework.routers import SimpleRouter
 from .views import BannerViewSet, MarketBranchViewSet, ChatViewSet, MessageViewSet, NewsViewSet, ArticlesViewSet, \
-    VideoViewSet, NotificationViewSet, FaqItemViewSet
+    VideoViewSet, NotificationViewSet, FaqItemViewSet, SiteInfoAPIView
 
 router = SimpleRouter()
 router.register("notifications", NotificationViewSet, basename="admin_notification")
@@ -13,4 +14,6 @@ router.register("articles", ArticlesViewSet, basename="admin_articles")
 router.register("videos", VideoViewSet, basename="admin_video")
 router.register("faq-items", FaqItemViewSet, basename="admin_faq_item")
 
-urlpatterns = router.urls
+urlpatterns = router.urls + [
+    path("site-info/", SiteInfoAPIView.as_view(), name="admin_site_info"),
+]

@@ -30,7 +30,7 @@ from django.http import FileResponse
 from django.utils.cache import get_conditional_response
 from django.utils.http import http_date
 from django.db import transaction
-from apps.base.models import Promocodes
+from apps.base.models import BaseInformation, Promocodes
 from datetime import date, datetime
 from django.conf import settings
 from django.http import Http404
@@ -2373,9 +2373,10 @@ class OrderViewSet(ViewSet):
 
     @extend_schema(
         summary="Create order",
-        description="Create order. Pickup: `delivery_type=1` + `branch_id` (an active store of "
-                    "`base/stores/`) - no address needed, delivery price 0, every payment type is "
-                    "taken (4 = paid at the store).",
+        description="Create order. Delivery is free (`delivery_price` stored as 0 whatever is sent) when the "
+                    "checked cart items cost `base/info/` `free_delivery_from` or more. Pickup "
+                    "(`delivery_type=1` + `branch_id` of `base/stores/`) only while `base/info/` "
+                    "`pickup_enabled` is true, else 400.",
         request=OrderCreateSerializer(),
         responses={201: OrderSerializer()},
         tags=["Order"],
@@ -2457,6 +2458,8 @@ class OrderViewSet(ViewSet):
 
                 delivery_type = serializer.validated_data.get("delivery_type", 0)
                 delivery_price = serializer.validated_data.get("delivery_price", 0.0) if delivery_type == 0 else 0
+                if delivery_price and BaseInformation.load().free_delivery(cart.total_price):
+                    delivery_price = 0
                 delivery_cost = float(delivery_price)
 
                 order = Order.objects.create(
@@ -2476,6 +2479,8 @@ class OrderViewSet(ViewSet):
             else:
                 delivery_type = serializer.validated_data.get("delivery_type", 0)
                 delivery_price = serializer.validated_data.get("delivery_price", 0.0) if delivery_type == 0 else 0
+                if delivery_price and BaseInformation.load().free_delivery(cart.total_price):
+                    delivery_price = 0
                 delivery_cost = float(delivery_price)
 
                 order = Order.objects.create(

@@ -4,8 +4,10 @@ from .chat import ChatViewSet, MessageViewSet
 from .faq import FaqItemViewSet
 from .content import ArticlesViewSet, NewsViewSet, VideoViewSet
 from .notification import NotificationViewSet
+from .site_info import SiteInfoAPIView
 
 __all__ = [
+    "SiteInfoAPIView",
     "FaqItemViewSet",
     "NotificationViewSet",
     "BannerViewSet", "MarketBranchViewSet", "ChatViewSet", "MessageViewSet",

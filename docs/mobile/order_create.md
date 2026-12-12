@@ -1,5 +1,7 @@
 # Buyurtma yaratish (order create) — mobile uchun
 
+> **11.12.2026 (BLD-699):** savatdagi belgilangan tovarlar ≥ `base/info/` `free_delivery_from` (5 000 000) bo'lsa `delivery_price` 0 saqlanadi; olib ketish (`delivery_type=1`) `pickup_enabled=false` da 400. Batafsil: `online_only_changes.md`.
+
 Base URL: `{{host}}/api/v1/`
 Token kerak: `Authorization: Bearer <access_token>` (tokensiz → `401`). `Content-Type: application/json`.
 

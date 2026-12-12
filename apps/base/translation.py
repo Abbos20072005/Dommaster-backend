@@ -1,4 +1,4 @@
-from .models import News, Banner, Video, Promocodes, AboutUs, MarketBranch, Notification, FaqItem
+from .models import News, Banner, Video, Promocodes, AboutUs, MarketBranch, Notification, FaqItem, BaseInformation
 from modeltranslation.translator import translator, TranslationOptions
 
 
@@ -45,3 +45,10 @@ class FaqItemOption(TranslationOptions):
 
 
 translator.register(FaqItem, FaqItemOption)
+
+
+class BaseInformationOption(TranslationOptions):
+    fields = ("address", "working_hours", "legal_name")
+
+
+translator.register(BaseInformation, BaseInformationOption)

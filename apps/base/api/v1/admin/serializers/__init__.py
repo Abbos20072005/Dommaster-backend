@@ -4,9 +4,11 @@ from .chat import ChatCustomerSerializer, ChatLastMessageSerializer, ChatSeriali
     MessageChatSerializer, MessageSerializer
 from .faq import FaqItemSerializer, FaqReorderSerializer
 from .content import ArticlesListSerializer, ArticlesSerializer, NewsListSerializer, NewsSerializer, VideoSerializer
+from .site_info import SiteInfoSerializer
 from .notification import NotificationAudienceSerializer, NotificationSerializer, NotificationStatsSerializer
 
 __all__ = [
+    "SiteInfoSerializer",
     "FaqItemSerializer", "FaqReorderSerializer",
     "NotificationAudienceSerializer", "NotificationSerializer", "NotificationStatsSerializer",
     "BannerSerializer", "BannerStatsSerializer", "BannerTargetSerializer",

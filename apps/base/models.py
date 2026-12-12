@@ -1,5 +1,6 @@
 import uuid
 from datetime import time, timedelta
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -486,12 +487,21 @@ class DeleteButton(BaseModel):
 
 
 class BaseInformation(BaseModel):
-    phone_number = models.CharField(max_length=20, verbose_name="Номер телефона")
+    """The company's contacts (the site's NAP) and the checkout settings: one row, `load()`."""
+    FREE_DELIVERY_FROM = Decimal("5000000")
+
+    phone_number = models.CharField(max_length=20, blank=True, verbose_name="Номер телефона")
     additional_phone_number = models.CharField(max_length=20, blank=True, null=True,
                                                verbose_name="Дополнительный номер телефона")
-    email = models.EmailField(verbose_name="Электронная почта")
+    email = models.EmailField(blank=True, verbose_name="Электронная почта")
     address = models.CharField(max_length=500, blank=True, null=True, verbose_name="Адрес")
     working_hours = models.CharField(max_length=255, blank=True, null=True, verbose_name="Рабочее время")
+    legal_name = models.CharField(max_length=255, blank=True, null=True, verbose_name="Юридическое лицо")
+    inn = models.CharField(max_length=20, blank=True, default="", verbose_name="ИНН")
+    free_delivery_from = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True, default=FREE_DELIVERY_FROM,
+        verbose_name="Бесплатная доставка от (сум)", help_text="Пусто = бесплатной доставки нет")
+    pickup_enabled = models.BooleanField(default=False, verbose_name="Самовывоз включён")
     telegram = models.URLField(blank=True, null=True, verbose_name="Telegram")
     instagram = models.URLField(blank=True, null=True, verbose_name="Instagram")
     facebook = models.URLField(blank=True, null=True, verbose_name="Facebook")
@@ -502,6 +512,14 @@ class BaseInformation(BaseModel):
 
     def __str__(self):
         return f"Base Information #{self.id}"
+
+    @classmethod
+    def load(cls):
+        return cls.objects.order_by("-id").first() or cls.objects.create()
+
+    def free_delivery(self, goods_sum):
+        """Delivery is free for goods worth `free_delivery_from` or more (null = never)."""
+        return self.free_delivery_from is not None and Decimal(str(goods_sum)) >= self.free_delivery_from
 
     class Meta:
         verbose_name = "Базовая информация"

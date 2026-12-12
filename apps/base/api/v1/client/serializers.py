@@ -240,11 +240,15 @@ class BaseInformationSerializer(serializers.ModelSerializer):
         model = BaseInformation
         fields = (
             "id",
+            "legal_name",
+            "inn",
             "phone_number",
             "additional_phone_number",
             "email",
             "address",
             "working_hours",
+            "free_delivery_from",
+            "pickup_enabled",
             "telegram",
             "instagram",
             "facebook",

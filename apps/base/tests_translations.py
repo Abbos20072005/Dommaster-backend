@@ -6,7 +6,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from apps.base.models import MarketBranch, News
+from apps.base.models import BaseInformation, MarketBranch, News
 
 
 def make_news(**fields):
@@ -72,6 +72,7 @@ class EmptyTranslationBackfillTests(TestCase):
         self.assertIsNone(self.branch.address_uz)
 
     def test_store_serves_the_ru_address_in_uz_after_the_backfill(self):
+        BaseInformation.objects.create(pickup_enabled=True)
         response = APIClient().get(f"/api/v1/base/stores/{self.branch.id}/", HTTP_ACCEPT_LANGUAGE="uz")
         self.assertEqual(response.data["result"]["address"], "")
 

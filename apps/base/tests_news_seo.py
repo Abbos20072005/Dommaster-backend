@@ -9,7 +9,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.base.api.v1.admin.serializers import MarketBranchSerializer, NewsSerializer
-from apps.base.models import MarketBranch, News
+from apps.base.models import BaseInformation, MarketBranch, News
 
 
 def make_news(**fields):
@@ -124,6 +124,9 @@ class NewsClientTests(TestCase):
 
 
 class StoreEmailTests(TestCase):
+    def setUp(self):
+        BaseInformation.objects.create(pickup_enabled=True)
+
     def test_admin_writes_client_reads(self):
         store = MarketBranch.objects.create(name_ru="Чуқурсой", branch_type=1)
         serializer = MarketBranchSerializer(store, data={"email": "chuqursoy@buildex.uz"}, partial=True)

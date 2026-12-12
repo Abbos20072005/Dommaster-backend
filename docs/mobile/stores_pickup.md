@@ -1,5 +1,7 @@
 # Do'konlar va olib ketish (pickup) — sayt va mobile uchun
 
+> **11.12.2026 (BLD-699): olib ketish o'chirilgan.** `base/info/` `pickup_enabled=false` bo'lsa `base/stores/` bo'sh ro'yxat, `stores/<id>/` 404, `POST order/` `delivery_type=1` → 400. Quyidagi tavsif olib ketish qayta yoqilgan holat uchun. Batafsil: `online_only_changes.md`.
+
 Offline do'konlar ro'yxati (xarita, "hozir ochiq / yopiq"), checkout'da olib ketish uchun do'kon tanlash va "Olib ketishga tayyor" holati.
 
 Do'kon = filial: `base/stores/` — `base/branches/` dagi filiallarning do'kon va showroom turidagilari (omborlar chiqmaydi), ID'lar bir xil. `base/branches/` eski ilova uchun o'zgarishsiz qoladi.

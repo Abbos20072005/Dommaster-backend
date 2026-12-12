@@ -1,5 +1,7 @@
 # Do'konlar va olib ketish (pickup) — admin panel uchun
 
+> **11.12.2026 (BLD-699):** olib ketish umumiy sozlama bilan o'chiriladi — `site-info/` `pickup_enabled` (`site_info.md`). O'chiq bo'lsa filiallar mijozga ko'rinmaydi, lekin o'chirilmaydi (Yandex narx hisobi ulardan foydalanadi).
+
 Do'kon = **filial** (`MarketBranch`, `/api/v1/admin/branches/`): alohida do'konlar jadvali yo'q. Olib ketish nuqtasi bo'la oladiganlar — `branch_type` `0` Showroom va `1` Market; `2` Warehouse (ombor) sayt / ilovadagi do'konlar ro'yxatiga chiqmaydi va checkout'da tanlanmaydi.
 Token: admin JWT (`Authorization: Bearer <admin access>`), boshqa token / tokensiz → `401` / `403`.
 Swagger: `/swagger/admin/` → **branches**, **orders**.

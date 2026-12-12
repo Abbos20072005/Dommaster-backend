@@ -17,8 +17,9 @@ from .serializers import BannerSerializer, MessageSerializer, MessageCreateSeria
     NotificationListParamsSerializer, NotificationUnreadCountSerializer, StoreSerializer, \
     FaqCategorySerializer, FaqQuerySerializer
 from apps.base.models import Banner, Chat, AboutUs, Messages, Promocodes, News, Articles, Reviews, Video, DeleteButton, \
-    BaseInformation, MarketBranch, Notification, NotificationRead, PICKUP_BRANCH_TYPES, FaqItem
+    BaseInformation, MarketBranch, Notification, NotificationRead, FaqItem
 from apps.base import faq
+from apps.base.stores import pickup_stores
 from apps.service.attributes import request_language
 from apps.base.paginations.get_notifications import get_notifications_paginator
 from django.db.models import Exists, OuterRef
@@ -471,7 +472,7 @@ class BaseInformationViewSet(ViewSet):
         tags=["Base"]
     )
     def base_info(self, request):
-        base_info = BaseInformation.objects.last()
+        base_info = BaseInformation.load()
         serializer = BaseInformationSerializer(base_info, context={"request": request})
         return Response(data={"result": serializer.data, "ok": True}, status=status.HTTP_200_OK)
 
@@ -486,8 +487,7 @@ class StoreViewSet(ViewSet):
         tags=["Stores"]
     )
     def store_list(self, request):
-        stores = MarketBranch.objects.filter(is_active=True, branch_type__in=PICKUP_BRANCH_TYPES).order_by(
-            "position", "id")
+        stores = pickup_stores().order_by("position", "id")
         serializer = StoreSerializer(stores, many=True, context={"request": request})
         return Response(data={"result": serializer.data, "ok": True}, status=status.HTTP_200_OK)
 
@@ -498,7 +498,7 @@ class StoreViewSet(ViewSet):
         tags=["Stores"]
     )
     def store_detail(self, request, pk):
-        store = MarketBranch.objects.filter(id=pk, is_active=True, branch_type__in=PICKUP_BRANCH_TYPES).first()
+        store = pickup_stores().filter(id=pk).first()
         if not store:
             raise CustomApiException(error_code=ErrorCodes.NOT_FOUND)
         serializer = StoreSerializer(store, context={"request": request})

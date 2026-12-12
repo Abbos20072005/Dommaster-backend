@@ -112,3 +112,12 @@ def localized_snapshot(snapshot, language):
             "address": text("address") or snapshot.get("address") or "",
             "landmark": text("landmark"), "phone": snapshot.get("phone"),
             "latitude": snapshot.get("latitude"), "longitude": snapshot.get("longitude")}
+
+
+def pickup_stores():
+    """Stores a customer may pick up from: none while pickup is switched off (`BaseInformation.pickup_enabled`)."""
+    from .models import BaseInformation, MarketBranch, PICKUP_BRANCH_TYPES
+
+    if not BaseInformation.load().pickup_enabled:
+        return MarketBranch.objects.none()
+    return MarketBranch.objects.filter(is_active=True, branch_type__in=PICKUP_BRANCH_TYPES)

@@ -12,7 +12,7 @@ from rest_framework.test import APIClient
 
 from apps.authorization.api.v1.client.views import issue_customer_tokens
 from apps.authorization.models import CustomerAddresses
-from apps.base.models import MarketBranch
+from apps.base.models import BaseInformation, MarketBranch
 from apps.base.stores import clean_schedule, localized_snapshot, open_state
 from apps.service.models import Cart, CartItem, Order, OrderOutboxEvent
 from apps.service.models.choices import (
@@ -127,6 +127,9 @@ class BranchAdminTests(TestCase):
 
 
 class StorePublicTests(TestCase):
+    def setUp(self):
+        BaseInformation.objects.create(pickup_enabled=True)
+
     def test_list(self):
         second = make_store("B", position=2)
         # `address` is a nullable column: "not filled" is NULL there (manage.py backfill_empty_translations),
@@ -152,6 +155,7 @@ class StorePublicTests(TestCase):
 
 class PickupCheckoutTests(ApiTestCase):
     def setUp(self):
+        BaseInformation.objects.create(pickup_enabled=True)
         self.customer = make_customer("+998900000103")
         _, item_category = make_item_category("C")
         self.product = make_product("P1", item_category, 100000)

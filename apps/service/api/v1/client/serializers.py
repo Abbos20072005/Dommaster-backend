@@ -15,7 +15,8 @@ from exceptions.error_exception import CustomApiException
 from exceptions.error_messages import ErrorCodes
 from apps.base.api.v1.client.serializers import PromocodeSerializer, MarketBranchSerializer, BannerSerializer, \
     OrderPickupStoreSerializer
-from apps.base.models import MarketBranch, PICKUP_BRANCH_TYPES
+from apps.base.models import BaseInformation
+from apps.base.stores import pickup_stores
 
 
 def normalize_delivery_price(raw):
@@ -135,11 +136,12 @@ class OrderCreateSerializer(serializers.Serializer):
         # a store is a MarketBranch of a pickup type, so pickup has one parameter: branch_id
         if attrs.get("delivery_type", 0) != 1:
             return attrs
+        if not BaseInformation.load().pickup_enabled:
+            raise serializers.ValidationError({"delivery_type": "Pickup is not available"})
         branch_id = attrs.get("branch_id")
         if not branch_id:
             raise serializers.ValidationError({"branch_id": "branch_id is required for pickup delivery"})
-        store = MarketBranch.objects.filter(id=branch_id, is_active=True,
-                                            branch_type__in=PICKUP_BRANCH_TYPES).first()
+        store = pickup_stores().filter(id=branch_id).first()
         if not store:
             raise serializers.ValidationError({"branch_id": "Store not found or inactive"})
         attrs["store"] = store
