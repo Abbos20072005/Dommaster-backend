@@ -260,5 +260,6 @@ Oddiy DRF formatida (klient API'dagi `{"ok", "error_code"}` o'rami yo'q). Xabar 
 - **Operator javob berganda mijozga xabar bormaydi**: na FCM push, na Telegram. Mijoz ilovani o'zi ochib ko'radi. (Teskari tomoni bor: mijozning xabari Telegram guruhiga tushadi.)
 - "O'qilmagan" (`has_unread`) va "javobsiz" (`unanswered`) — boshqa-boshqa narsa: operator xabarni o'qib, javob yozmagan bo'lishi mumkin.
 - **Realtime faqat o'qilgan holati uchun** (`ws/admin/chats/`, yuqorida): yangi xabarlar va chat ro'yxati uchun panel avvalgidek qayta so'rab turadi.
+- **Mehmon chati faqat birinchi xabar bilan paydo bo'ladi** (16.12 dan): oldin saytdagi chat oynasi har ochilganda / har poll'da bo'sh mehmon chat yaratilardi. Eski bo'sh mehmon chatlar `manage.py delete_empty_guest_chats` bilan bir marta o'chiriladi — mijoz chatlari va xabarli mehmon chatlari qoladi.
 - **Mehmon chati mijozga ulanmaydi**: mehmon keyin tizimga kirsa, eski (cookie'li) chati alohida qolib ketadi — panelda ikki chat ko'rinadi, biri `customer: null`.
 - Chat `customer` ga `SET_NULL` bilan bog'langan: mijoz o'chirilsa chat qolib, mehmon chatiga aylanadi.

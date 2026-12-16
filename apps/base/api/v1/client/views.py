@@ -23,6 +23,7 @@ from apps.base import faq
 from apps.base.stores import pickup_stores
 from apps.service.attributes import request_language
 from apps.base.paginations.get_notifications import get_notifications_paginator
+from django.db import transaction
 from django.db.models import Exists, OuterRef
 from apps.service import seo_redirects
 from apps.service.models import Cart
@@ -272,33 +273,34 @@ class BannerViewSet(ViewSet):
         return Response(data={"result": serializer, "ok": True}, status=status.HTTP_200_OK)
 
 
+def set_chat_cookie(response, chat):
+    """The guest's chat cookie (read by chat_state.client_chat)."""
+    response.set_cookie("chat_token", chat.chat_token, httponly=False, secure=True, samesite="None")
+
+
 class ChatViewSet(ViewSet):
     @extend_schema(
         summary="Chat messages list",
-        description="Chat messages list",
+        description="Messages of the caller's chat (customer by token, guest by the `chat_token` cookie). "
+                    "A guest without a chat (no cookie / unknown cookie) gets `[]` — nothing is created, the "
+                    "guest's chat is opened by the first `POST chat/`. A customer without a chat still gets the "
+                    "new chat object on the first call (old behaviour, kept for the app).",
         responses={200: MessageSerializer(many=True)},
         tags=["Chat"]
     )
     def message_list(self, request):
         customer = request.user.id
         if not customer:
-            token = request.COOKIES.get("chat_token")
-            if not token:
-                token = secrets.token_hex(16)
-
-            chat = Chat.objects.filter(chat_token=token).first()
+            # a guest's chat is created by the first message (message_create), never here: a page / poll
+            # without the cookie made an empty chat on every call (prod 16.12: 60 in one hour)
+            chat = chat_state.client_chat(request)
             if not chat:
-                chat = Chat.objects.create(chat_token=token)
+                return Response(data={"result": [], "ok": True}, status=status.HTTP_200_OK)
 
             messages = Messages.objects.filter(chat=chat.id)
             serializer = MessageSerializer(messages, many=True, context={"request": request})
-
-            resp = Response(data={"result": serializer.data, "ok": True},
-                            status=status.HTTP_200_OK)
-
-            resp.set_cookie("chat_token", chat.chat_token, httponly=False,
-                            secure=True, samesite="None")
-
+            resp = Response(data={"result": serializer.data, "ok": True}, status=status.HTTP_200_OK)
+            set_chat_cookie(resp, chat)
             return resp
 
         chat = Chat.objects.filter(customer_id=customer).first()
@@ -317,7 +319,9 @@ class ChatViewSet(ViewSet):
 
     @extend_schema(
         summary="Chat message create",
-        description="Chat message create",
+        description="A message of the caller (`chat` is set by the server). A guest without a chat: the first "
+                    "message creates the chat and the response sets the `chat_token` cookie — send it back "
+                    "(`credentials: include`), otherwise the next message opens another chat.",
         request=MessageCreateSerializer(),
         responses={201: MessageSerializer()},
         tags=["Chat"]
@@ -327,24 +331,28 @@ class ChatViewSet(ViewSet):
         data = request.data.copy()
 
         if not customer:
-            token = request.COOKIES.get("chat_token")
-            if not token:
-                raise CustomApiException(error_code=ErrorCodes.NOT_FOUND,
-                                         message="You could not write to chat because you don't have any chat")
-            chat = Chat.objects.filter(chat_token=token).first()
-            if not chat:
-                raise CustomApiException(error_code=ErrorCodes.NOT_FOUND)
-
-            data["chat"] = chat.id
+            chat = chat_state.client_chat(request)
+            # the guest's first message opens the chat; validated first, so a refused message creates nothing.
+            # The token is always the server's: an unknown cookie (a deleted chat) is replaced, never reused.
+            data.pop("chat", None)  # set by the server only
+            if chat:
+                data["chat"] = chat.id
             serializer = MessageCreateSerializer(data=data, context={"request": request})
+            if chat is None:
+                serializer.fields["chat"].required = False
             if not serializer.is_valid():
                 raise CustomApiException(error_code=ErrorCodes.VALIDATION_FAILED, message=serializer.errors)
 
-            message = serializer.save()
-            # writing in the chat = the answers above it were seen
-            chat_state.mark_read(chat.id, chat_state.CUSTOMER, last_id=message.id)
+            with transaction.atomic():
+                if chat is None:
+                    chat = Chat.objects.create(chat_token=secrets.token_hex(16))
+                message = serializer.save(chat=chat)
+                # writing in the chat = the answers above it were seen
+                chat_state.mark_read(chat.id, chat_state.CUSTOMER, last_id=message.id)
             send_chat_message_to_telegram(message)
-            return Response(data={"result": serializer.data, "ok": True}, status=status.HTTP_200_OK)
+            resp = Response(data={"result": serializer.data, "ok": True}, status=status.HTTP_200_OK)
+            set_chat_cookie(resp, chat)
+            return resp
 
         chat = Chat.objects.filter(customer_id=request.user.id).first()
         if not chat:

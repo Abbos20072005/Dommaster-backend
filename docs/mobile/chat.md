@@ -70,7 +70,7 @@ Javob — xabarlar ro'yxati:
 
 Chat shu chaqiriqda yaratiladi, keyingi `GET` oddiy (bo'sh) massiv beradi. Ya'ni `result` ni massiv deb hisoblamang — obyekt kelsa, uni "chat ochildi, xabar yo'q" deb o'qing.
 
-**2. Tokensiz (mehmon)**: server `chat_token` cookie'ni o'qiydi, bo'lmasa yangi chat yaratib cookie'ni javobga qo'yadi (`Secure`, `SameSite=None`, `HttpOnly` emas). Shuning uchun mehmon **birinchi `GET chat/` ni qilmasdan yoza olmaydi** — cookie'siz `POST` `404` beradi. Ilova cookie'ni saqlab, keyingi so'rovlarda yuborishi kerak (sayt uchun `withCredentials`).
+**2. Tokensiz (mehmon)**: server `chat_token` cookie'ni o'qiydi. Cookie yo'q yoki bunday chat yo'q bo'lsa → **`[]`, hech narsa yaratilmaydi** (cookie ham qo'yilmaydi). Mehmon chati **birinchi `POST chat/`** (birinchi xabar) bilan yaratiladi va o'sha javob `chat_token` cookie'ni qo'yadi (`Secure`, `SameSite=None`, `HttpOnly` emas). Ilova / sayt cookie'ni saqlab, keyingi hamma chat so'rovlarida yuborishi kerak (sayt uchun `credentials: "include"` / `withCredentials`) — aks holda har xabar yangi chat ochadi va oldingi yozishma ko'rinmaydi.
 
 > Xabarlar tartibi backendda **kafolatlanmagan** (ro'yxatda `ordering` yo'q) va paginatsiya ham yo'q — hamma xabar bir martada keladi. Ekranda ko'rsatishdan oldin `created_at` bo'yicha o'zingiz saralang.
 
@@ -95,6 +95,7 @@ Javob — **`200`** (`201` emas), yaratilgan xabar:
 ```
 
 - `chat` ni yuborish **kerak emas** — server o'zi qo'yadi (yuborilgani e'tiborga olinmaydi).
+- Mehmonda chat hali yo'q bo'lsa (cookie yo'q yoki eski chat o'chirilgan) — shu xabar chatni yaratadi va javobda yangi `chat_token` cookie keladi. Xabar yaroqsiz bo'lsa (`400`) chat yaratilmaydi.
 - `is_answer` javobda qaytmaydi, lekin `false` bo'lib saqlanadi (javoblarni faqat operator yozadi).
 - **Bo'sh xabarni backend qaytarmaydi**: `message` ham, `image` ham bo'lmasa ham `200` keladi va bo'sh xabar yaratiladi. Shuning uchun **"yuborish" tugmasini ilovaning o'zi bloklashi kerak**.
 
@@ -156,8 +157,6 @@ Xatoda shakl: `{"detail": ..., "ok": false, "result": "", "error_code": N}`.
 
 | Holat | HTTP | `error_code` | Izoh |
 | --- | --- | --- | --- |
-| Mehmon `POST` qildi, `chat_token` cookie yo'q | 404 | 4 (NOT_FOUND) | avval `GET chat/` ni chaqirib cookie oling |
-| Cookie bor, lekin bunday chat yo'q (o'chirilgan) | 404 | 4 | cookie'ni tashlab, `GET chat/` bilan yangisini oching |
 | Tokenli mijozda chat topilmadi | 404 | 4 | avval `GET chat/` (chatni yaratadi) |
 | Yuborilgan ma'lumot yaroqsiz (masalan rasm fayli buzuq) | 400 | 5 (VALIDATION_FAILED) | `detail` ichida maydon xatosi |
 | `chat/read/` — `last_id` 1 dan kichik / son emas | 400 | 5 | `detail.last_id` |
