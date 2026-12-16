@@ -193,6 +193,38 @@ Operator chatni ochganda chaqiring. Body ixtiyoriy:
 - `is_read` / `read_at` ni `PATCH messages/{id}/` bilan o'zgartirib bo'lmaydi (yuborilsa e'tiborga olinmaydi).
 - Deploydan oldingi xabarlar o'qilgan deb belgilangan, ularning `read_at` = `null` (vaqti noma'lum).
 
+### Real vaqt: WebSocket `ws/admin/chats/`
+
+Mijoz javobni o'qiganda belgi sahifani yangilamasdan ✓ → ✓✓ ga o'tishi uchun panel bitta WebSocket ochadi:
+
+```
+wss://{{host}}/ws/admin/chats/?token=<admin access token>
+```
+
+- Token — oddiy admin access token (`auth/login/` dagi). Yo'q / yaroqsiz / mijoz tokeni / bloklangan xodim → socket **4001** kod bilan yopiladi. Token muddati tugasa ham keyingi eventda 4001 bilan yopiladi — panel tokenni yangilab (`auth/refresh/`) qayta ulanadi.
+- Bitta socket **hamma chatlar** uchun (sahifada bitta yetarli); eventda `chat_id` bor, panel o'zi ochiq chatni ajratadi.
+- Server → panel:
+
+```json
+{
+  "type": "read",
+  "chat_id": 15,
+  "reader": "customer",
+  "message_ids": [901, 903],
+  "read_at": "2026-12-16T14:30:05.123456"
+}
+```
+
+| `reader` | Ma'nosi | Panel nima qiladi |
+| --- | --- | --- |
+| `customer` | mijoz operator javoblarini o'qidi | `message_ids` dagi javoblarda `is_read: true`, `read_at` → ✓✓ |
+| `operator` | operator (shu yoki boshqa xodim) mijoz xabarlarini o'qidi | o'sha xabarlar o'qilgan; chat ro'yxatidagi `unread_count` badge'ini kamaytirish / chatni qayta so'rash |
+
+- Event `POST /api/v1/base/chat/read/`, mijozning `POST chat/`, `POST chats/{id}/read/` va `POST messages/` dan keyin keladi — faqat haqiqatan yangi o'qilgan xabar bo'lsa (hech narsa o'zgarmasa event yo'q).
+- Panel → server: `{"type": "ping"}` → `{"type": "pong"}` (ulanishni tirik ushlash uchun, ixtiyoriy). Boshqa xabarlar e'tiborga olinmaydi.
+- Socket uzilib turgan paytdagi eventlar **qaytarilmaydi**: qayta ulanganda ochiq chatning xabarlarini (`messages/?chat=`) qayta so'rang. Sahifa qayta yuklanganda holat REST'dan (`is_read` / `read_at`) to'g'ri keladi.
+- **Yangi xabarlar bu socketga kelmaydi** — faqat o'qilgan holati. Yangi xabarlar uchun ro'yxatni avvalgidek qayta so'rab turing.
+
 ---
 
 ## Boshqa sahifalar bilan bog'liqligi
@@ -227,6 +259,6 @@ Oddiy DRF formatida (klient API'dagi `{"ok", "error_code"}` o'rami yo'q). Xabar 
 
 - **Operator javob berganda mijozga xabar bormaydi**: na FCM push, na Telegram. Mijoz ilovani o'zi ochib ko'radi. (Teskari tomoni bor: mijozning xabari Telegram guruhiga tushadi.)
 - "O'qilmagan" (`has_unread`) va "javobsiz" (`unanswered`) — boshqa-boshqa narsa: operator xabarni o'qib, javob yozmagan bo'lishi mumkin.
-- **Realtime yo'q** (websocket yo'q): panel ro'yxatni o'zi qayta so'rab turishi kerak.
+- **Realtime faqat o'qilgan holati uchun** (`ws/admin/chats/`, yuqorida): yangi xabarlar va chat ro'yxati uchun panel avvalgidek qayta so'rab turadi.
 - **Mehmon chati mijozga ulanmaydi**: mehmon keyin tizimga kirsa, eski (cookie'li) chati alohida qolib ketadi — panelda ikki chat ko'rinadi, biri `customer: null`.
 - Chat `customer` ga `SET_NULL` bilan bog'langan: mijoz o'chirilsa chat qolib, mehmon chatiga aylanadi.

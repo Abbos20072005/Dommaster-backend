@@ -3,9 +3,21 @@
 A message is read by the other side only: the customer reads the operator's answers (`is_answer=True`),
 the operator reads the customer's messages (`is_answer=False`) — nobody marks their own messages.
 """
+import logging
+
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
+from django.db import transaction
 from django.utils import timezone
+from rest_framework.fields import DateTimeField
 
 from apps.base.models import Chat, Messages
+
+logger = logging.getLogger(__name__)
+
+# every admin chat socket (apps/base/consumers.AdminChatConsumer) listens to this group of this layer
+LAYER = "admin_chat"
+ADMIN_GROUP = "admin_chats"
 
 # who reads -> which messages they read
 CUSTOMER = "customer"
@@ -25,7 +37,31 @@ def mark_read(chat_id, reader, last_id=None):
     messages = unread(chat_id, reader)
     if last_id is not None:
         messages = messages.filter(id__lte=last_id)
-    return messages.update(is_read=True, read_at=timezone.now())
+    ids = list(messages.values_list("id", flat=True))
+    if not ids:
+        return 0
+    read_at = timezone.now()
+    # by id: a message that came between the select and the update is not marked without being sent
+    count = Messages.objects.filter(id__in=ids, is_read=False).update(is_read=True, read_at=read_at)
+    transaction.on_commit(lambda: broadcast({
+        "type": "read",
+        "chat_id": chat_id,
+        "reader": reader,
+        "message_ids": ids,
+        "read_at": DateTimeField().to_representation(read_at),
+    }))
+    return count
+
+
+def broadcast(event):
+    """Sends an event to every open admin chat socket. Never raises: without the channel layer (Redis down)
+    only the live update is lost — the state is in the db and the panel reads it on the next load."""
+    try:
+        layer = get_channel_layer(LAYER)
+        if layer is not None:
+            async_to_sync(layer.group_send)(ADMIN_GROUP, {"type": "chat.event", "event": event})
+    except Exception:
+        logger.warning("admin chat event %s not sent", event.get("type"), exc_info=True)
 
 
 def client_chat(request):

@@ -35,7 +35,7 @@ Har xabarda endi `is_read` + `read_at` bor. Xabarni **faqat qarshi tomon** o'qig
 
 ## Ilovada / saytda qilinadigan ishlar
 
-1. Chat ekrani ochilganda va polling yangi javob olib kelganda `POST chat/read/` ni `last_id` = ekrandagi oxirgi xabar id'si bilan chaqiring.
+1. Chat ekrani ochilganda va polling yangi javob olib kelganda `POST chat/read/` ni `last_id` = ekrandagi oxirgi xabar id'si bilan chaqiring. Operator panelida ✓✓ shu so'rovdan keyin **darhol** chiqadi (panel websocket orqali oladi), shuning uchun uni javob ekranda ko'ringan paytda yuboring — chat yopilganda emas. Chat oynasi yopiq bo'lsa (sayt ochiq, chat yopiq) chaqirmang: operator ✓ ni ko'rib turishi kerak.
 2. Chat tugmasidagi badge uchun `GET chat/unread-count/` ni ishlating (local "oxirgi ko'rilgan id" hisobi endi kerak emas).
 3. Mijozning o'z xabari ostida `is_read` bo'yicha bitta / ikkita galochka ko'rsating.
 4. Mehmon uchun cookie (`withCredentials`) avvalgidek yuborilsin — yangi endpointlar ham chatni shu cookie bo'yicha topadi.

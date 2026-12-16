@@ -121,6 +121,20 @@ CORS_ALLOW_HEADERS = [
 WSGI_APPLICATION = 'config.wsgi.application'
 # the WebSocket of the AI assistant (Django Channels, daphne); plain HTTP stays on gunicorn (WSGI)
 ASGI_APPLICATION = 'config.asgi.application'
+# Channel layer = how an HTTP request (gunicorn) reaches the sockets (daphne): the admin chat socket
+# (apps/base/consumers.py) gets the read events through it. The Redis of the cache, another db; a dead Redis
+# only loses the live event (apps/base/chat.broadcast logs it), the read state itself is in the db.
+# Not "default": a consumer without its own alias (the AI assistant) stays without a layer, so Redis can't break it.
+CHANNEL_LAYER_URL = os.getenv("CHANNEL_LAYER_URL", "redis://127.0.0.1:6379/3")
+CHANNEL_LAYERS = {
+    "admin_chat": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {
+            "hosts": [{"address": CHANNEL_LAYER_URL, "socket_connect_timeout": 2, "socket_timeout": 2}],
+            "expiry": 30,  # an event no socket took in 30 s is dropped (the panel reloads the chat anyway)
+        },
+    },
+}
 
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
