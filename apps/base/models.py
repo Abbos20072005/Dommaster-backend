@@ -172,6 +172,9 @@ class Messages(BaseModel):
     message = models.TextField(blank=True, null=True, verbose_name="Сообщение")
     image = models.ImageField(upload_to="chat/", blank=True, null=True, verbose_name="Изображение")
     is_answer = models.BooleanField(default=False, verbose_name="Ответ")
+    # read by the other side: a customer's message by the operator, an answer by the customer (apps/base/chat.py)
+    is_read = models.BooleanField(default=False, verbose_name="Прочитано")
+    read_at = models.DateTimeField(null=True, blank=True, verbose_name="Время прочтения")
 
     def __str__(self):
         return str(self.id)

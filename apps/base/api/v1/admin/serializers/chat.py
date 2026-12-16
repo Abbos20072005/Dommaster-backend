@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from apps.authorization.models import Customer
+from apps.base import chat as chat_state
 from apps.base.models import Chat, Messages
 from utils.admin_serializers import RelationSerializer
 
@@ -13,7 +14,7 @@ class ChatCustomerSerializer(RelationSerializer):
 class ChatLastMessageSerializer(serializers.ModelSerializer):
     class Meta:
         model = Messages
-        fields = ("id", "message", "image", "is_answer", "created_at")
+        fields = ("id", "message", "image", "is_answer", "is_read", "read_at", "created_at")
 
     def get_attribute(self, instance):
         # prefetched by ChatViewSet (`last_messages`), queried otherwise (e.g. right after create)
@@ -28,10 +29,12 @@ class ChatSerializer(serializers.ModelSerializer):
     customer = ChatCustomerSerializer()
     last_message = ChatLastMessageSerializer(read_only=True, allow_null=True)
     messages_count = serializers.IntegerField(read_only=True, default=0)
+    unread_count = serializers.IntegerField(read_only=True, default=0,
+                                            help_text="Customer messages the operator has not read")
 
     class Meta:
         model = Chat
-        fields = ("id", "customer", "last_message", "messages_count", "created_at", "updated_at")
+        fields = ("id", "customer", "last_message", "messages_count", "unread_count", "created_at", "updated_at")
         read_only_fields = ("created_at", "updated_at")
 
     def validate_customer(self, value):
@@ -45,6 +48,15 @@ class ChatStatsSerializer(serializers.Serializer):
     total = serializers.IntegerField()
     unanswered = serializers.IntegerField(help_text="Last message is the customer's")
     guests = serializers.IntegerField(help_text="Chats without a customer (cookie)")
+    unread = serializers.IntegerField(help_text="Chats with a customer message the operator has not read")
+    unread_messages = serializers.IntegerField(help_text="Unread customer messages in those chats")
+
+
+class ChatReadSerializer(serializers.Serializer):
+    """POST chats/<id>/read/: the operator read the customer's messages (never the operator's own answers)."""
+    last_id = serializers.IntegerField(required=False, min_value=1, write_only=True,
+                                       help_text="Mark messages up to this id; not sent = all")
+    read = serializers.IntegerField(read_only=True, help_text="How many were marked read now")
 
 
 class MessageChatSerializer(RelationSerializer):
@@ -59,8 +71,8 @@ class MessageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Messages
-        fields = ("id", "chat", "message", "image", "is_answer", "created_at", "updated_at")
-        read_only_fields = ("is_answer", "created_at", "updated_at")
+        fields = ("id", "chat", "message", "image", "is_answer", "is_read", "read_at", "created_at", "updated_at")
+        read_only_fields = ("is_answer", "is_read", "read_at", "created_at", "updated_at")
 
     def validate(self, attrs):
         instance = self.instance
@@ -76,4 +88,7 @@ class MessageSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-        return super().create({**validated_data, "is_answer": True})
+        message = super().create({**validated_data, "is_answer": True})
+        # answering = the operator has read the customer's messages above
+        chat_state.mark_read(message.chat_id, chat_state.OPERATOR, last_id=message.id)
+        return message

@@ -199,8 +199,24 @@ class MessageSerializer(serializers.ModelSerializer):
             "image",
             "message",
             "is_answer",
+            "is_read",
+            "read_at",
             "created_at"
         )
+
+
+class ChatReadRequestSerializer(serializers.Serializer):
+    """Client chat/read/ body (component name differs from the admin ChatReadSerializer)."""
+    last_id = serializers.IntegerField(required=False, min_value=1,
+                                       help_text="Mark answers up to this message id; not sent = all")
+
+
+class ChatReadResultSerializer(serializers.Serializer):
+    read = serializers.IntegerField(help_text="How many answers were marked read now")
+
+
+class ChatUnreadCountSerializer(serializers.Serializer):
+    count = serializers.IntegerField(help_text="Operator answers the customer has not read")
 
 
 class MessageCreateSerializer(serializers.ModelSerializer):

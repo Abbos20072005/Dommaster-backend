@@ -15,7 +15,8 @@ from .serializers import BannerSerializer, MessageSerializer, MessageCreateSeria
     ArticlesDetailSerializer, ReviewsSerializer, ReviewsDetailSerializer, VideoSerializer, PromocodeSerializer, \
     DeleteButtonSerializer, BaseInformationSerializer, MarketBranchSerializer, NotificationSerializer, \
     NotificationListParamsSerializer, NotificationUnreadCountSerializer, StoreSerializer, \
-    FaqCategorySerializer, FaqQuerySerializer
+    FaqCategorySerializer, FaqQuerySerializer, ChatReadRequestSerializer, ChatReadResultSerializer, ChatUnreadCountSerializer
+from apps.base import chat as chat_state
 from apps.base.models import Banner, Chat, AboutUs, Messages, Promocodes, News, Articles, Reviews, Video, DeleteButton, \
     BaseInformation, MarketBranch, Notification, NotificationRead, FaqItem
 from apps.base import faq
@@ -339,7 +340,10 @@ class ChatViewSet(ViewSet):
             if not serializer.is_valid():
                 raise CustomApiException(error_code=ErrorCodes.VALIDATION_FAILED, message=serializer.errors)
 
-            send_chat_message_to_telegram(serializer.save())
+            message = serializer.save()
+            # writing in the chat = the answers above it were seen
+            chat_state.mark_read(chat.id, chat_state.CUSTOMER, last_id=message.id)
+            send_chat_message_to_telegram(message)
             return Response(data={"result": serializer.data, "ok": True}, status=status.HTTP_200_OK)
 
         chat = Chat.objects.filter(customer_id=request.user.id).first()
@@ -352,8 +356,40 @@ class ChatViewSet(ViewSet):
         if not serializer.is_valid():
             raise CustomApiException(error_code=ErrorCodes.VALIDATION_FAILED, message=serializer.errors)
 
-        send_chat_message_to_telegram(serializer.save())
+        message = serializer.save()
+        chat_state.mark_read(chat.id, chat_state.CUSTOMER, last_id=message.id)
+        send_chat_message_to_telegram(message)
         return Response(data={"result": serializer.data, "ok": True}, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="Chat: mark the operator's answers read",
+        description="Marks the operator's unread answers of the caller's chat (customer by token, guest by the "
+                    "`chat_token` cookie) read and stores the read time. Only answers — the caller's own messages "
+                    "are read by the operator. `last_id` = only answers up to that message id (the last one on "
+                    "the screen); not sent = all. No chat yet → `read: 0`.",
+        request=ChatReadRequestSerializer,
+        responses={200: ChatReadResultSerializer},
+        tags=["Chat"]
+    )
+    def chat_read(self, request):
+        serializer = ChatReadRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            raise CustomApiException(error_code=ErrorCodes.VALIDATION_FAILED, message=serializer.errors)
+        chat = chat_state.client_chat(request)
+        read = chat_state.mark_read(chat.id, chat_state.CUSTOMER, serializer.validated_data.get("last_id")) \
+            if chat else 0
+        return Response(data={"result": {"read": read}, "ok": True}, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="Chat: unread answers count",
+        description="Operator answers of the caller's chat not read yet (badge). No chat → 0; creates nothing.",
+        responses={200: ChatUnreadCountSerializer},
+        tags=["Chat"]
+    )
+    def chat_unread_count(self, request):
+        chat = chat_state.client_chat(request)
+        count = chat_state.unread(chat.id, chat_state.CUSTOMER).count() if chat else 0
+        return Response(data={"result": {"count": count}, "ok": True}, status=status.HTTP_200_OK)
 
 
 class AboutUsViewSet(ViewSet):

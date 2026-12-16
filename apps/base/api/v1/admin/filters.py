@@ -33,6 +33,8 @@ class ChatFilter(django_filters.FilterSet):
     # last message is the customer's (same rule as the dashboard); uses the view's `last_is_answer` annotation
     unanswered = django_filters.BooleanFilter(method="filter_unanswered")
     is_guest = django_filters.BooleanFilter(field_name="customer", lookup_expr="isnull")
+    # a customer message the operator has not read; uses the view's `has_unread` annotation
+    has_unread = django_filters.BooleanFilter(field_name="has_unread")
     from_activity = django_filters.DateFilter(field_name="last_activity_at", lookup_expr="date__gte")
     to_activity = django_filters.DateFilter(field_name="last_activity_at", lookup_expr="date__lte")
 
@@ -51,7 +53,7 @@ class MessageFilter(django_filters.FilterSet):
 
     class Meta:
         model = Messages
-        fields = ("chat", "is_answer")
+        fields = ("chat", "is_answer", "is_read")
 
 
 class NotificationFilter(django_filters.FilterSet):

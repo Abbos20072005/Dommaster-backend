@@ -6,10 +6,11 @@ Token kerak: `Authorization: Bearer <admin_access_token>` (`auth/login/` dan oli
 | Endpoint | Nima uchun |
 | --- | --- |
 | `GET chats/` | chatlar ro'yxati (paginatsiyali, oxirgi faollik bo'yicha) |
-| `GET chats/stats/` | kartochkalar: jami / javobsiz / mehmon chatlari |
+| `GET chats/stats/` | kartochkalar: jami / javobsiz / mehmon / o'qilmagan chatlar |
 | `GET chats/{id}/` | bitta chat (oxirgi xabari bilan) |
 | `POST chats/` | mijozga chat yaratish |
 | `DELETE chats/{id}/` | chatni o'chirish |
+| `POST chats/{id}/read/` | operator chatni ochdi → mijoz xabarlari **o'qilgan** |
 | `GET messages/?chat={id}` | chatdagi xabarlar |
 | `POST messages/` | **javob yozish** (JSON yoki multipart) |
 | `GET / PATCH / PUT / DELETE messages/{id}/` | bitta xabar |
@@ -31,9 +32,12 @@ Swagger: `/swagger/admin/` → **chats**, **messages**.
     "message": "Buyurtmam qachon keladi?",
     "image": null,
     "is_answer": false,
+    "is_read": false,
+    "read_at": null,
     "created_at": "2026-10-22T11:12:03.114820"
   },
   "messages_count": 7,
+  "unread_count": 2,
   "created_at": "2026-10-19T08:00:11.004120",
   "updated_at": "2026-10-19T08:00:11.004120"
 }
@@ -44,6 +48,7 @@ Swagger: `/swagger/admin/` → **chats**, **messages**.
 | `customer` | mijoz qisqa ko'rinishda; **`null` = mehmon chati** (brauzerdagi `chat_token` cookie bilan aniqlanadi, tokenning o'zi API'da ko'rsatilmaydi) |
 | `last_message` | oxirgi xabar (`is_answer: false` = mijozdan, `true` = operator javobi); xabar yo'q chatda `null` |
 | `messages_count` | chatdagi xabarlar soni |
+| `unread_count` | operator hali o'qimagan **mijoz xabarlari** soni (badge) |
 
 Hammasi faqat o'qiladi (`customer` dan boshqasi) — chatda o'zgartiriladigan narsa yo'q.
 
@@ -59,11 +64,12 @@ Default tartib — **oxirgi faollik bo'yicha** (`-last_activity_at`, so'ng `-id`
 | --- | --- | --- |
 | `unanswered` | `true` / `false` | `true` = oxirgi xabar **mijozdan** (javob kutilmoqda) |
 | `is_guest` | `true` / `false` | `true` = mijozga bog'lanmagan (mehmon) chatlar |
+| `has_unread` | `true` / `false` | `true` = operator o'qimagan mijoz xabari bor |
 | `customer` | mijoz id | bitta mijozning chati |
 | `from_activity`, `to_activity` | `YYYY-MM-DD` | oxirgi faollik sanasi bo'yicha |
 
 - Qidiruv: `?search=` — mijozning ismi va telefon raqami bo'yicha
-- Tartib: `?ordering=` `id`, `created_at`, `last_activity_at`, `messages_count` (teskari: `-messages_count`)
+- Tartib: `?ordering=` `id`, `created_at`, `last_activity_at`, `messages_count`, `unread_count` (teskari: `-messages_count`)
 
 Ishchi navbat uchun: `GET chats/?unanswered=true` (eng kutib qolgani oxirida — `?ordering=last_activity_at`).
 
@@ -76,7 +82,7 @@ Ishchi navbat uchun: `GET chats/?unanswered=true` (eng kutib qolgani oxirida —
 `GET chats/stats/` — paginatsiyasiz, **ro'yxatning o'sha filtrlari bilan** ishlaydi (masalan `chats/stats/?is_guest=true`).
 
 ```json
-{ "total": 128, "unanswered": 6, "guests": 41 }
+{ "total": 128, "unanswered": 6, "guests": 41, "unread": 3, "unread_messages": 5 }
 ```
 
 | Maydon | Izoh |
@@ -84,6 +90,8 @@ Ishchi navbat uchun: `GET chats/?unanswered=true` (eng kutib qolgani oxirida —
 | `total` | chatlar soni |
 | `unanswered` | oxirgi xabari mijozdan bo'lganlari |
 | `guests` | mijozga bog'lanmagan (mehmon) chatlar |
+| `unread` | operator o'qimagan mijoz xabari bor chatlar |
+| `unread_messages` | shu chatlardagi o'qilmagan mijoz xabarlari jami |
 
 ---
 
@@ -116,6 +124,8 @@ Ishchi navbat uchun: `GET chats/?unanswered=true` (eng kutib qolgani oxirida —
   "message": "Buyurtmam qachon keladi?",
   "image": null,
   "is_answer": false,
+  "is_read": true,
+  "read_at": "2026-10-22T11:20:41.551002",
   "created_at": "2026-10-22T11:12:03.114820",
   "updated_at": "2026-10-22T11:12:03.114820"
 }
@@ -127,11 +137,14 @@ Ishchi navbat uchun: `GET chats/?unanswered=true` (eng kutib qolgani oxirida —
 | `message` | matn |
 | `image` | rasm (`POST` / `PATCH` da multipart) |
 | `is_answer` | faqat o'qiladi: `true` = operator javobi, `false` = mijozning xabari |
+| `is_read` | faqat o'qiladi: xabarni **qarshi tomon** o'qiganmi — mijoz xabarini operator, operator javobini mijoz |
+| `read_at` | faqat o'qiladi: o'qilgan vaqt (Toshkent), o'qilmagan → `null` |
 
 | Filtr | Qiymat |
 | --- | --- |
 | `chat` | chat id |
 | `is_answer` | `true` = javoblar, `false` = mijoz xabarlari |
+| `is_read` | `true` / `false` |
 | `from_created`, `to_created` | `YYYY-MM-DD` |
 
 Qidiruv: `?search=` (`message` matni bo'yicha) — hamma chatlar ichidan xabar izlash uchun.
@@ -152,6 +165,33 @@ Qidiruv: `?search=` (`message` matni bo'yicha) — hamma chatlar ichidan xabar i
 
 - `PATCH messages/{id}/` — **faqat operator javobini** tahrirlash mumkin; mijozning xabariga → `400` (`{"detail": "Customer messages can't be edited."}`). `chat` ni o'zgartirishga ham `400`.
 - `DELETE messages/{id}/` → `204`; biriktirilgan rasm fayli ham diskdan o'chadi.
+
+---
+
+## O'qilgan holati
+
+Har xabarda `is_read` + `read_at`. Xabarni **faqat qarshi tomon** o'qigan deb belgilaydi, hech kim o'z xabarini belgilay olmaydi:
+
+| Xabar | Kim o'qiydi | Qanday belgilanadi |
+| --- | --- | --- |
+| mijozniki (`is_answer: false`) | operator | `POST chats/{id}/read/` yoki operator shu chatga javob yozganda (`POST messages/`) |
+| operator javobi (`is_answer: true`) | mijoz | ilova / sayt `POST /api/v1/base/chat/read/` qiladi yoki mijoz chatga yozganda — [mobile hujjati](../mobile/chat.md) |
+
+Shunday qilib operator javobidagi `is_read: true` = **mijoz javobni ko'rdi** ("ikki galochka"), `read_at` — qachon.
+
+### `POST chats/{id}/read/`
+
+Operator chatni ochganda chaqiring. Body ixtiyoriy:
+
+```json
+{ "last_id": 902 }
+```
+
+- `last_id` — ekranda ko'rsatilgan oxirgi xabar id'si: faqat **shu id gacha** bo'lgan mijoz xabarlari belgilanadi (ekran chizilgandan keyin kelgan yangi xabar o'qilmagan bo'lib qoladi). Yuborilmasa — hammasi.
+- Operatorning o'z javoblariga tegilmaydi.
+- Javob `200`: `{"read": 2}` — hozir nechta xabar o'qilgan bo'ldi (oldin o'qilganlar sanalmaydi).
+- `is_read` / `read_at` ni `PATCH messages/{id}/` bilan o'zgartirib bo'lmaydi (yuborilsa e'tiborga olinmaydi).
+- Deploydan oldingi xabarlar o'qilgan deb belgilangan, ularning `read_at` = `null` (vaqti noma'lum).
 
 ---
 
@@ -177,6 +217,7 @@ Oddiy DRF formatida (klient API'dagi `{"ok", "error_code"}` o'rami yo'q). Xabar 
 | `POST messages/` — matn ham, rasm ham yo'q | 400 | `{"message": ["Send a message text or an image."]}` |
 | Mijozning xabarini tahrirlash | 400 | `{"detail": "Customer messages can't be edited."}` |
 | Xabarning chatini o'zgartirish | 400 | `{"chat": ["Can't be changed after creation."]}` |
+| `chats/{id}/read/` — `last_id` 1 dan kichik / son emas | 400 | `{"last_id": [...]}` |
 | Mavjud bo'lmagan `id` | 404 | `{"detail": "..."}` |
 | `PATCH chats/{id}/` | 405 | chatda tahrirlanadigan maydon yo'q |
 
@@ -185,7 +226,7 @@ Oddiy DRF formatida (klient API'dagi `{"ok", "error_code"}` o'rami yo'q). Xabar 
 ## Eslatmalar
 
 - **Operator javob berganda mijozga xabar bormaydi**: na FCM push, na Telegram. Mijoz ilovani o'zi ochib ko'radi. (Teskari tomoni bor: mijozning xabari Telegram guruhiga tushadi.)
-- **O'qilgan / o'qilmagan holati yo'q** — modelda bunday maydon yo'q. "Javob kutilmoqda" ni faqat `unanswered` filtri bildiradi.
+- "O'qilmagan" (`has_unread`) va "javobsiz" (`unanswered`) — boshqa-boshqa narsa: operator xabarni o'qib, javob yozmagan bo'lishi mumkin.
 - **Realtime yo'q** (websocket yo'q): panel ro'yxatni o'zi qayta so'rab turishi kerak.
 - **Mehmon chati mijozga ulanmaydi**: mehmon keyin tizimga kirsa, eski (cookie'li) chati alohida qolib ketadi — panelda ikki chat ko'rinadi, biri `customer: null`.
 - Chat `customer` ga `SET_NULL` bilan bog'langan: mijoz o'chirilsa chat qolib, mehmon chatiga aylanadi.

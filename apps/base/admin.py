@@ -101,9 +101,9 @@ class BannerAdmin(admin.ModelAdmin):
 class MessagesAdmin(admin.ModelAdmin):
     list_display = get_model_fields(Messages)
     list_display_links = ("id", "chat")
-    list_filter = ("is_answer", "created_at")
+    list_filter = ("is_answer", "is_read", "created_at")
     search_fields = ("chat__id", "message")
-    readonly_fields = ("is_answer",)
+    readonly_fields = ("is_answer", "is_read", "read_at")
     date_hierarchy = "created_at"
     list_per_page = 25
     actions = [mark_as_answer]

@@ -7,6 +7,8 @@ Token: **ixtiyoriy**. Token bo'lsa — mijozning chati; tokensiz — mehmon chat
 | --- | --- |
 | `GET chat/` | chatni ochish / xabarlarni olish |
 | `POST chat/` | xabar yuborish (matn va / yoki rasm) |
+| `POST chat/read/` | operator javoblarini **o'qilgan** deb belgilash |
+| `GET chat/unread-count/` | o'qilmagan operator javoblari soni (badge) |
 
 Swagger: `/swagger/` → **Chat**.
 
@@ -31,6 +33,8 @@ Javob — xabarlar ro'yxati:
       "image": null,
       "message": "Buyurtmam qachon keladi?",
       "is_answer": false,
+      "is_read": true,
+      "read_at": "2026-10-22T11:20:41.551002",
       "created_at": "2026-10-22T11:12:03.114820"
     },
     {
@@ -39,6 +43,8 @@ Javob — xabarlar ro'yxati:
       "image": "/media/chat/answer.jpg",
       "message": "Ertaga kuryer bog'lanadi.",
       "is_answer": true,
+      "is_read": false,
+      "read_at": null,
       "created_at": "2026-10-22T11:40:55.002001"
     }
   ],
@@ -51,6 +57,8 @@ Javob — xabarlar ro'yxati:
 | `is_answer` | `false` = mijozning xabari, **`true` = operator javobi** |
 | `message` | matn (`null` bo'lishi mumkin — faqat rasm yuborilgan bo'lsa) |
 | `image` | rasm manzili yoki `null` |
+| `is_read` | xabarni **qarshi tomon** o'qiganmi: mijoz xabarida — operator o'qidimi ("ikki galochka"), operator javobida — mijoz o'qidimi |
+| `read_at` | o'qilgan vaqt (Toshkent), o'qilmagan → `null` |
 
 ### Ikki holatni hisobga oling
 
@@ -95,8 +103,50 @@ Javob — **`200`** (`201` emas), yaratilgan xabar:
 ## Operator javobi
 
 - Javob kelganini bildiradigan **push yo'q**. Chat ekrani ochilganda va ochiq turganda `GET chat/` ni qayta so'rab turing (polling), websocket yo'q.
-- **O'qilgan / o'qilmagan holati yo'q** — backend buni saqlamaydi. "Yangi javob" belgisini ilova o'zi hisoblaydi (masalan oxirgi ko'rilgan xabar id'sini local saqlab).
+- "Yangi javob" belgisi uchun — `GET chat/unread-count/` (pastda).
 - Operator javobini o'zgartirishi yoki o'chirishi mumkin — ro'yxat qayta so'ralganda xabar o'zgargan yoki yo'q bo'lishi mumkin.
+
+---
+
+## O'qilgan holati
+
+Mijoz faqat **operator javoblarini** o'qilgan deb belgilaydi. O'z xabarlarini belgilay olmaydi — ularni operator admin paneldan o'qiganda `is_read: true` bo'ladi.
+
+### Javoblarni o'qilgan qilish
+
+```
+POST /api/v1/base/chat/read/
+```
+
+```json
+{ "last_id": 903 }
+```
+
+Javob:
+
+```json
+{ "result": { "read": 1 }, "ok": true }
+```
+
+- Chat ekrani ochilganda va yangi javob ekranda ko'ringanda chaqiring.
+- `last_id` (ixtiyoriy) — ekrandagi oxirgi xabar id'si: faqat shu id gacha bo'lgan javoblar belgilanadi, keyin kelgani o'qilmagan bo'lib qoladi. Yuborilmasa — hamma javob.
+- `read` — hozir nechta javob o'qilgan bo'ldi (oldin o'qilganlar sanalmaydi).
+- Mijoz `POST chat/` bilan xabar yozganda ham undan oldingi javoblar o'zi o'qilgan bo'ladi.
+- Chat hali yo'q bo'lsa (mehmonda cookie yo'q) → `{"read": 0}`, xato emas, chat yaratilmaydi.
+
+### O'qilmaganlar soni
+
+```
+GET /api/v1/base/chat/unread-count/
+```
+
+```json
+{ "result": { "count": 2 }, "ok": true }
+```
+
+`count` = mijoz o'qimagan operator javoblari. Chat yo'q → `0` (chat yaratilmaydi). Badge / "yangi javob" nuqtasi uchun, chat ekrani yopiq turganda ham so'rash mumkin.
+
+Ikkalasi ham tokenli mijoz (token bo'yicha) va mehmon (`chat_token` cookie bo'yicha) uchun ishlaydi.
 
 ---
 
@@ -110,6 +160,7 @@ Xatoda shakl: `{"detail": ..., "ok": false, "result": "", "error_code": N}`.
 | Cookie bor, lekin bunday chat yo'q (o'chirilgan) | 404 | 4 | cookie'ni tashlab, `GET chat/` bilan yangisini oching |
 | Tokenli mijozda chat topilmadi | 404 | 4 | avval `GET chat/` (chatni yaratadi) |
 | Yuborilgan ma'lumot yaroqsiz (masalan rasm fayli buzuq) | 400 | 5 (VALIDATION_FAILED) | `detail` ichida maydon xatosi |
+| `chat/read/` — `last_id` 1 dan kichik / son emas | 400 | 5 | `detail.last_id` |
 
 ---
 
