@@ -248,7 +248,9 @@ class AboutUsSerializer(serializers.ModelSerializer):
         model = AboutUs
         fields = (
             "id",
-            "description"
+            "description",
+            "meta_title",
+            "meta_description",
         )
 
 

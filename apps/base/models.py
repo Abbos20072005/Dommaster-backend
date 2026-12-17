@@ -382,6 +382,12 @@ class NotificationRead(BaseModel):
 
 class AboutUs(BaseModel):
     description = RichTextUploadingField(verbose_name="Описание")
+    meta_title = models.CharField(max_length=255, blank=True, null=True, verbose_name="Meta title")
+    meta_description = models.TextField(blank=True, null=True, verbose_name="Meta description")
+
+    @classmethod
+    def load(cls):
+        return cls.objects.order_by("-id").first() or cls.objects.create()
 
     def __str__(self):
         return str(self.id)

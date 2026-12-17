@@ -4,7 +4,7 @@ from modeltranslation.translator import translator, TranslationOptions
 
 
 class AboutUsOption(TranslationOptions):
-    fields = ("description",)
+    fields = ("description", "meta_title", "meta_description")
 
 
 class PromocodesOption(TranslationOptions):

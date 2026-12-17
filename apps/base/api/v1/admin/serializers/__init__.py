@@ -1,3 +1,4 @@
+from .about_us import AboutUsSerializer
 from .app_version import AppVersionSerializer
 from .banner import BannerSerializer, BannerStatsSerializer, BannerTargetSerializer
 from .branch import MarketBranchReorderSerializer, MarketBranchSerializer, ScheduleDaySerializer, ScheduleField
@@ -9,6 +10,7 @@ from .site_info import SiteInfoSerializer
 from .notification import NotificationAudienceSerializer, NotificationSerializer, NotificationStatsSerializer
 
 __all__ = [
+    "AboutUsSerializer",
     "AppVersionSerializer",
     "SiteInfoSerializer",
     "FaqItemSerializer", "FaqReorderSerializer",

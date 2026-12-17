@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 from .views import BannerViewSet, MarketBranchViewSet, ChatViewSet, MessageViewSet, NewsViewSet, ArticlesViewSet, \
-    VideoViewSet, NotificationViewSet, FaqItemViewSet, SiteInfoAPIView, AppVersionViewSet
+    VideoViewSet, NotificationViewSet, FaqItemViewSet, SiteInfoAPIView, AppVersionViewSet, AboutUsAPIView
 
 router = SimpleRouter()
 router.register("notifications", NotificationViewSet, basename="admin_notification")
@@ -17,4 +17,5 @@ router.register("app-versions", AppVersionViewSet, basename="admin_app_version")
 
 urlpatterns = router.urls + [
     path("site-info/", SiteInfoAPIView.as_view(), name="admin_site_info"),
+    path("about-us/", AboutUsAPIView.as_view(), name="admin_about_us"),
 ]
