@@ -24,6 +24,7 @@ from django.utils import timezone
 from apps.integration.eskiz import EskizOTP
 from utils.send_notification import send_notification_to_customer
 from apps.authorization.services import create_otp, check_otp_limit, send_otp_sms
+from apps.base.telegram_reply import handle_group_update
 from apps.authorization.telegram_services import request_telegram_otp, is_telegram_linked, unlink_telegram, handle_telegram_update
 from apps.authorization.models import TelegramLink
 from django.conf import settings
@@ -656,7 +657,10 @@ class TelegramViewSet(ViewSet):
         if not secret or request.headers.get("X-Telegram-Bot-Api-Secret-Token") != secret:
             return Response(status=status.HTTP_403_FORBIDDEN)
         try:
-            handle_telegram_update(request.data)
+            # the staff bot is the OTP bot by default and a bot has one webhook: replies of the staff group
+            # (support chat answers) come here too
+            if not handle_group_update(request.data):
+                handle_telegram_update(request.data)
         except Exception:
             # always 200: otherwise Telegram keeps re-delivering the same update
             logger.exception("Telegram OTP webhook update failed")

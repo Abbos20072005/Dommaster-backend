@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import sys
 from dotenv import load_dotenv
 from datetime import timedelta
 from celery.schedules import crontab
@@ -435,7 +436,9 @@ CKEDITOR_UPLOAD_PATH = "uploads/"
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+# `manage.py test` runs with the developer's .env: without the tokens nothing reaches the real group / customers
+_RUNNING_TESTS = "test" in sys.argv[1:2]
+TELEGRAM_BOT_TOKEN = "" if _RUNNING_TESTS else os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHANNEL_ID = os.getenv("TELEGRAM_CHANNEL_ID", "")
 _telegram_topic_id = os.getenv("TELEGRAM_TOPIC_ID") or os.getenv("TELEGRAM_ORDER_TOPIC_ID")
 try:
@@ -460,7 +463,7 @@ TELEGRAM_QUESTION_TOPIC_ID = 93
 
 # Telegram bot for OTP fallback (SMS didn't arrive -> code via bot)
 # same bot as order notifications unless a separate one is configured
-TELEGRAM_OTP_BOT_TOKEN = os.getenv("TELEGRAM_OTP_BOT_TOKEN") or TELEGRAM_BOT_TOKEN
+TELEGRAM_OTP_BOT_TOKEN = "" if _RUNNING_TESTS else os.getenv("TELEGRAM_OTP_BOT_TOKEN") or TELEGRAM_BOT_TOKEN
 TELEGRAM_OTP_BOT_USERNAME = os.getenv("TELEGRAM_OTP_BOT_USERNAME", "")
 TELEGRAM_OTP_WEBHOOK_SECRET = os.getenv("TELEGRAM_OTP_WEBHOOK_SECRET", "")
 TELEGRAM_LINK_TOKEN_TTL_MINUTES = int(os.getenv("TELEGRAM_LINK_TOKEN_TTL_MINUTES", "10"))

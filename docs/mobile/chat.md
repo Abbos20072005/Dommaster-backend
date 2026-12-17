@@ -12,7 +12,7 @@ Token: **ixtiyoriy**. Token bo'lsa — mijozning chati; tokensiz — mehmon chat
 
 Swagger: `/swagger/` → **Chat**.
 
-> Chat bitta: mijozga bitta chat, mehmonga `chat_token` cookie bo'yicha bitta chat. Chat id'sini o'zingiz yubormaysiz — server aniqlaydi. Yuborilgan xabar xodimlarning Telegram guruhiga tushadi, operator esa admin paneldan javob yozadi ([admin hujjati](../admin/chat.md)).
+> Chat bitta: mijozga bitta chat, mehmonga `chat_token` cookie bo'yicha bitta chat. Chat id'sini o'zingiz yubormaysiz — server aniqlaydi. Yuborilgan xabar xodimlarning Telegram guruhiga tushadi, operator esa admin paneldan yoki o'sha guruhdan javob yozadi ([admin hujjati](../admin/chat.md)).
 
 ---
 
@@ -103,7 +103,7 @@ Javob — **`200`** (`201` emas), yaratilgan xabar:
 
 ## Operator javobi
 
-- Javob kelganini bildiradigan **push yo'q**. Chat ekrani ochilganda va ochiq turganda `GET chat/` ni qayta so'rab turing (polling), websocket yo'q.
+- Javob kelganda tizimga kirgan mijozning qurilmalariga **FCM push** boradi (`type = chat_answer`, `buildex://chat`) — [chat_push_changes.md](chat_push_changes.md). Mehmonga va saytga push yo'q. Chat ekrani ochiq turganda `GET chat/` ni qayta so'rab turing (polling), websocket yo'q.
 - "Yangi javob" belgisi uchun — `GET chat/unread-count/` (pastda).
 - Operator javobini o'zgartirishi yoki o'chirishi mumkin — ro'yxat qayta so'ralganda xabar o'zgargan yoki yo'q bo'lishi mumkin.
 

@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from apps.authorization.api.v1.admin.serializers import StaffShortSerializer
 from apps.authorization.models import Customer
 from apps.base import chat as chat_state
 from apps.base.models import Chat, Messages
@@ -68,11 +69,14 @@ class MessageChatSerializer(RelationSerializer):
 class MessageSerializer(serializers.ModelSerializer):
     """Messages created here are the admin's answers (is_answer); customers' messages are read-only."""
     chat = MessageChatSerializer()
+    author = StaffShortSerializer(read_only=True, allow_null=True,
+                                  help_text="Who answered; null for customer messages and old answers")
 
     class Meta:
         model = Messages
-        fields = ("id", "chat", "message", "image", "is_answer", "is_read", "read_at", "created_at", "updated_at")
-        read_only_fields = ("is_answer", "is_read", "read_at", "created_at", "updated_at")
+        fields = ("id", "chat", "message", "image", "is_answer", "author", "telegram_message_id", "is_read", "read_at",
+                  "created_at", "updated_at")
+        read_only_fields = ("is_answer", "telegram_message_id", "is_read", "read_at", "created_at", "updated_at")
 
     def validate(self, attrs):
         instance = self.instance
@@ -88,7 +92,6 @@ class MessageSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-        message = super().create({**validated_data, "is_answer": True})
-        # answering = the operator has read the customer's messages above
-        chat_state.mark_read(message.chat_id, chat_state.OPERATOR, last_id=message.id)
+        message = super().create({**validated_data, "is_answer": True, "author": self.context["request"].user})
+        chat_state.on_answer(message)
         return message

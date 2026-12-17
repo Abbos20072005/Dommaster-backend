@@ -11,7 +11,9 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.fields import DateTimeField
 
-from apps.base.models import Chat, Messages
+from apps.base.models import Chat, Messages, Notification
+from utils.background import run_in_background
+from utils.send_notification import send_push_to_customer
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +25,11 @@ ADMIN_GROUP = "admin_chats"
 CUSTOMER = "customer"
 OPERATOR = "operator"
 READS_ANSWERS = {CUSTOMER: True, OPERATOR: False}
+
+PUSH_TYPE = "chat_answer"
+PUSH_TITLE = {"uz": "Operator javob berdi", "ru": "Ответ оператора"}
+PUSH_PHOTO = {"uz": "📷 Rasm", "ru": "📷 Фото"}
+PUSH_BODY_LIMIT = 200
 
 
 def unread(chat_id, reader):
@@ -51,6 +58,36 @@ def mark_read(chat_id, reader, last_id=None):
         "read_at": DateTimeField().to_representation(read_at),
     }))
     return count
+
+
+def on_answer(message):
+    """After an operator's answer is saved (admin API, Telegram reply, django admin): answering = the operator
+    has read the customer's messages above; the customer gets a push."""
+    mark_read(message.chat_id, OPERATOR, last_id=message.id)
+    if message.chat.customer_id:  # a guest has no account to push to
+        transaction.on_commit(lambda: _push_in_background(message.id))
+
+
+def _push_in_background(message_id):
+    from . import tasks
+    run_in_background(tasks.push_chat_answer, message_id)
+
+
+def send_answer_push(message_id):
+    """FCM push of an answer to every device of the customer, in the customer's language."""
+    message = Messages.objects.select_related("chat__customer").filter(pk=message_id, is_read=False).first()
+    if message is None or message.chat.customer is None:
+        return 0
+    language = "uz" if message.chat.customer.language == "uz" else "ru"
+    body = " ".join((message.message or "").split()) or PUSH_PHOTO[language]
+    if len(body) > PUSH_BODY_LIMIT:
+        body = body[:PUSH_BODY_LIMIT - 1] + "…"
+    # FCM data values must be strings
+    data = {"type": PUSH_TYPE, "chat_id": str(message.chat_id), "message_id": str(message.id),
+            "deeplink": f"{Notification.DEEPLINK_SCHEME}chat"}
+    sent = send_push_to_customer(message.chat.customer_id, PUSH_TITLE[language], body, data=data)
+    logger.info("Chat answer push: message_id=%s devices=%s", message_id, sent)
+    return sent
 
 
 def broadcast(event):

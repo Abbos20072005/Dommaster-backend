@@ -175,6 +175,12 @@ class Messages(BaseModel):
     # read by the other side: a customer's message by the operator, an answer by the customer (apps/base/chat.py)
     is_read = models.BooleanField(default=False, verbose_name="Прочитано")
     read_at = models.DateTimeField(null=True, blank=True, verbose_name="Время прочтения")
+    # who answered (admin API only); null = a customer's message or an answer older than the field
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="chat_answers", verbose_name="Автор ответа")
+    # in the staff group: the bot's post of a customer's message / the employee's reply an answer came from
+    telegram_message_id = models.BigIntegerField(null=True, blank=True, db_index=True,
+                                                 verbose_name="ID сообщения в Telegram")
 
     def __str__(self):
         return str(self.id)

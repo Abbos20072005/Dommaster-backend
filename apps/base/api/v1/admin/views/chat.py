@@ -70,7 +70,7 @@ class ChatViewSet(AdminModelViewSet):
 
 
 class MessageViewSet(AdminModelViewSet):
-    queryset = Messages.objects.select_related("chat")
+    queryset = Messages.objects.select_related("chat", "author__staff_profile")
     serializer_class = MessageSerializer
     filterset_class = MessageFilter
     search_fields = ("message",)

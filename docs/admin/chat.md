@@ -124,6 +124,8 @@ Ishchi navbat uchun: `GET chats/?unanswered=true` (eng kutib qolgani oxirida —
   "message": "Buyurtmam qachon keladi?",
   "image": null,
   "is_answer": false,
+  "author": null,
+  "telegram_message_id": 5120,
   "is_read": true,
   "read_at": "2026-10-22T11:20:41.551002",
   "created_at": "2026-10-22T11:12:03.114820",
@@ -137,6 +139,8 @@ Ishchi navbat uchun: `GET chats/?unanswered=true` (eng kutib qolgani oxirida —
 | `message` | matn |
 | `image` | rasm (`POST` / `PATCH` da multipart) |
 | `is_answer` | faqat o'qiladi: `true` = operator javobi, `false` = mijozning xabari |
+| `author` | faqat o'qiladi: javobni yozgan xodim (`{id, username, full_name}`); Telegram guruhidan yozilgan bo'lsa — `admin`; mijoz xabarida va eski javoblarda `null` |
+| `telegram_message_id` | faqat o'qiladi: xodimlar guruhidagi xabar id'si (mijoz xabarida — bot posti, javobda — xodimning reply'i); panelda yozilgan javobda va eski xabarlarda `null` |
 | `is_read` | faqat o'qiladi: xabarni **qarshi tomon** o'qiganmi — mijoz xabarini operator, operator javobini mijoz |
 | `read_at` | faqat o'qiladi: o'qilgan vaqt (Toshkent), o'qilmagan → `null` |
 
@@ -257,7 +261,8 @@ Oddiy DRF formatida (klient API'dagi `{"ok", "error_code"}` o'rami yo'q). Xabar 
 
 ## Eslatmalar
 
-- **Operator javob berganda mijozga xabar bormaydi**: na FCM push, na Telegram. Mijoz ilovani o'zi ochib ko'radi. (Teskari tomoni bor: mijozning xabari Telegram guruhiga tushadi.)
+- **Operator javob berganda mijozga FCM push boradi** (mehmonga — yo'q, uning akkaunti yo'q).
+- **Telegram guruhidan ham javob berish mumkin**: mijoz xabariga reply → shu chatda `is_answer: true` xabar paydo bo'ladi — [chat_telegram_reply.md](chat_telegram_reply.md).
 - "O'qilmagan" (`has_unread`) va "javobsiz" (`unanswered`) — boshqa-boshqa narsa: operator xabarni o'qib, javob yozmagan bo'lishi mumkin.
 - **Realtime faqat o'qilgan holati uchun** (`ws/admin/chats/`, yuqorida): yangi xabarlar va chat ro'yxati uchun panel avvalgidek qayta so'rab turadi.
 - **Mehmon chati faqat birinchi xabar bilan paydo bo'ladi** (16.12 dan): oldin saytdagi chat oynasi har ochilganda / har poll'da bo'sh mehmon chat yaratilardi. Eski bo'sh mehmon chatlar `manage.py delete_empty_guest_chats` bilan bir marta o'chiriladi — mijoz chatlari va xabarli mehmon chatlari qoladi.

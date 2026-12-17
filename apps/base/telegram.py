@@ -5,6 +5,7 @@ import threading
 
 import requests
 from django.conf import settings
+from django.db import connection
 
 logger = logging.getLogger(__name__)
 
@@ -13,6 +14,12 @@ TELEGRAM_MEDIA_GROUP_LIMIT = 10
 # customer text is cut before escaping (never inside an HTML entity);
 # leaves room for the header within Telegram's 4096 message limit
 BODY_TEXT_LIMIT = 3500
+
+# first line of a chat post; a reply to the post is matched to its chat by it (telegram_reply.py)
+CHAT_HEADER = "💬 Новое сообщение в чате #"
+# a reply starting with this stays between the staff
+INTERNAL_PREFIX = "//"
+REPLY_HINT = f"↩️ Ответ на это сообщение (reply) уйдёт клиенту. Для своих — начните с {INTERNAL_PREFIX}"
 
 
 def _truncate(text, limit):
@@ -35,12 +42,14 @@ def _format_dt(value):
 
 
 def _build_chat_caption(data):
-    lines = [f"💬 <b>Новое сообщение в чате #{data['chat_id']}</b>"]
+    lines = [f"<b>{CHAT_HEADER}{data['chat_id']}</b>"]
     lines += _customer_lines(data["customer_name"], data["customer_phone"])
     lines.append(f"🕒 {data['created_at']}")
     if data["text"]:
         lines.append("")
         lines.append(html.escape(_truncate(data["text"], BODY_TEXT_LIMIT)))
+    if settings.TELEGRAM_OTP_WEBHOOK_SECRET:  # no webhook = replies don't reach us
+        lines += ["", f"<i>{REPLY_HINT}</i>"]
     return "\n".join(lines)
 
 
@@ -61,7 +70,8 @@ def _build_feedback_caption(title, instance, text, extra_lines=()):
     return "\n".join(lines)
 
 
-def _post(method, payload, ref, files=None):
+def call_bot(method, payload, ref, files=None):
+    """One Bot API call of the staff bot. Returns its `result`, None when Telegram refused it (logged)."""
     response = requests.post(
         f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}/{method}",
         data=payload, files=files, timeout=20,
@@ -72,9 +82,12 @@ def _post(method, payload, ref, files=None):
             "Telegram %s failed: %s status=%s error_code=%s description=%s",
             method, ref, response.status_code, result.get("error_code"), result.get("description"),
         )
+        return None
+    return result.get("result")
 
 
-def _send_to_group_sync(caption, topic_id, image_paths, ref):
+def _send_to_group_sync(caption, topic_id, image_paths, ref, on_sent=None):
+    """`on_sent(message_id)` gets the id of the post that carries the caption."""
     payload = {"chat_id": settings.TELEGRAM_CHANNEL_ID, "parse_mode": "HTML"}
     if topic_id:
         payload["message_thread_id"] = topic_id
@@ -89,7 +102,10 @@ def _send_to_group_sync(caption, topic_id, image_paths, ref):
 
         # text that doesn't fit a photo caption goes as its own message, photos follow
         if not opened or len(caption) > TELEGRAM_CAPTION_LIMIT:
-            _post("sendMessage", {**payload, "text": caption}, ref)
+            sent = call_bot("sendMessage", {**payload, "text": caption}, ref)
+            if on_sent and sent:
+                on_sent(sent["message_id"])
+                on_sent = None
             caption = ""
         if not opened:
             return
@@ -97,13 +113,15 @@ def _send_to_group_sync(caption, topic_id, image_paths, ref):
         if len(opened) == 1:
             if caption:
                 payload["caption"] = caption
-            _post("sendPhoto", payload, ref, files={"photo": opened[0]})
+            sent = call_bot("sendPhoto", payload, ref, files={"photo": opened[0]})
+            if on_sent and sent:
+                on_sent(sent["message_id"])
         else:
             media = [{"type": "photo", "media": f"attach://photo{i}"} for i in range(len(opened))]
             if caption:
                 media[0].update(caption=caption, parse_mode="HTML")
             payload["media"] = json.dumps(media)
-            _post("sendMediaGroup", payload, ref, files={f"photo{i}": f for i, f in enumerate(opened)})
+            call_bot("sendMediaGroup", payload, ref, files={f"photo{i}": f for i, f in enumerate(opened)})
     except requests.RequestException as e:
         logger.error("Telegram request error: %s %s", ref, type(e).__name__)
     except Exception:
@@ -113,13 +131,22 @@ def _send_to_group_sync(caption, topic_id, image_paths, ref):
             f.close()
 
 
-def _send_to_group(caption, topic_id, ref, image_paths=()):
+def _send_to_group(caption, topic_id, ref, image_paths=(), on_sent=None):
     """Send to the staff Telegram group (TELEGRAM_CHANNEL_ID) in a thread, never blocks the request."""
     if not settings.TELEGRAM_BOT_TOKEN or not settings.TELEGRAM_CHANNEL_ID:
         return
     threading.Thread(
-        target=_send_to_group_sync, args=(caption, topic_id, list(image_paths), ref), daemon=True
+        target=_send_to_group_sync, args=(caption, topic_id, list(image_paths), ref, on_sent), daemon=True
     ).start()
+
+
+def _save_post_id(message_id, telegram_message_id):
+    from apps.base.models import Messages
+    try:
+        # update(): `updated_at` stays the time the message was written
+        Messages.objects.filter(pk=message_id).update(telegram_message_id=telegram_message_id)
+    finally:
+        connection.close()  # runs in a thread of its own
 
 
 def send_chat_message_to_telegram(message):
@@ -138,6 +165,7 @@ def send_chat_message_to_telegram(message):
     _send_to_group(
         _build_chat_caption(data), settings.TELEGRAM_CHAT_TOPIC_ID, f"message_id={message.id}",
         image_paths=[message.image.path] if message.image else (),
+        on_sent=lambda post_id: _save_post_id(message.id, post_id),
     )
 
 

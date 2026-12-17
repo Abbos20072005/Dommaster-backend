@@ -1,6 +1,7 @@
 from django.contrib import admin
 from .models import Banner, Chat, AboutUs, Messages, Promocodes, News, Articles, Reviews, Video, DeleteButton, \
     LoyaltyCard, Notification, BaseInformation, MarketBranch
+from apps.base import chat as chat_state
 from apps.base.admin_actions import make_visible, make_hidden, activate, deactivate, mark_as_answer, get_model_fields
 
 
@@ -103,14 +104,18 @@ class MessagesAdmin(admin.ModelAdmin):
     list_display_links = ("id", "chat")
     list_filter = ("is_answer", "is_read", "created_at")
     search_fields = ("chat__id", "message")
-    readonly_fields = ("is_answer", "is_read", "read_at")
+    readonly_fields = ("is_answer", "is_read", "read_at", "author", "telegram_message_id")
     date_hierarchy = "created_at"
     list_per_page = 25
     actions = [mark_as_answer]
 
     def save_model(self, request, obj, form, change):
         obj.is_answer = True
+        if not change:
+            obj.author = request.user
         obj.save()
+        if not change:
+            chat_state.on_answer(obj)
 
 
 @admin.register(AboutUs)
