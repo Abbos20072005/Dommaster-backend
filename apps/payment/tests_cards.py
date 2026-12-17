@@ -15,6 +15,9 @@ def atmos_card(card_id, token):
     return {"card_id": card_id, "card_token": token, "pan": "986035******3078", "card_holder": "TEST", "expiry": "2612"}
 
 
+ATMOS_IP = {"HTTP_X_REAL_IP": "92.63.207.77"}
+
+
 class CardTests(ApiTestCase):
     def setUp(self):
         self.customer = make_customer("+998900000301")
@@ -26,10 +29,37 @@ class CardTests(ApiTestCase):
     def bind(self, card_id, token):
         with mock.patch.object(AtmosBindWithCheckoutService, "get_cards_list",
                                return_value={"cardDataSmallList": [atmos_card(card_id, token)]}):
-            response = self.client.post("/atmos/card-bind/callback/", {"card_id": card_id, "account": self.customer.id},
-                                        format="json")
+            response = self.callback(card_id)
         self.assertEqual(response.status_code, 200)
         return CustomerCard.objects.get(card_id=str(card_id))
+
+    def callback(self, card_id, **extra):
+        return self.client.post("/atmos/card-bind/callback/", {"card_id": card_id, "account": self.customer.id},
+                                format="json", **(extra or ATMOS_IP))
+
+    def test_card_on_a_later_page_is_bound(self):
+        pages = {1: [atmos_card(i, "x") for i in range(1, 11)], 2: [atmos_card(11, "new")]}
+        with mock.patch.object(AtmosBindWithCheckoutService, "get_cards_list",
+                               side_effect=lambda access_token, page=1, page_size=100: {
+                                   "cardDataSmallList": pages.get(page, [])}):
+            self.assertEqual(self.callback(11).status_code, 200)
+            self.assertEqual(self.callback(12).status_code, 404)
+        card = CustomerCard.objects.get()
+        self.assertEqual((card.card_id, card.token, card.user_id), ("11", "new", self.customer.id))
+
+    def test_atmos_list_failure_is_not_a_crash(self):
+        with mock.patch.object(AtmosBindWithCheckoutService, "get_cards_list", side_effect=OSError("down")):
+            self.assertEqual(self.callback(1).status_code, 502)
+        self.assertFalse(CustomerCard.objects.exists())
+
+    def test_callback_only_from_the_atmos_network(self):
+        with mock.patch.object(AtmosBindWithCheckoutService, "get_cards_list",
+                               return_value={"cardDataSmallList": [atmos_card(1, "a")]}) as cards:
+            for extra in ({"HTTP_X_REAL_IP": "94.158.62.1"}, {"HTTP_X_FORWARDED_FOR": "92.63.207.77"},
+                          {"REMOTE_ADDR": "94.158.62.1", "HTTP_X_REAL_IP": "92.63.207.77"}):
+                self.assertEqual(self.callback(1, **extra).status_code, 403)
+        cards.assert_not_called()
+        self.assertFalse(CustomerCard.objects.exists())
 
     def test_first_card_is_default_second_is_not(self):
         first = self.bind(1, "a")

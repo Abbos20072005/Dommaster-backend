@@ -1,5 +1,7 @@
 import base64
 import binascii
+import hmac
+import ipaddress
 import logging
 import time
 
@@ -670,6 +672,21 @@ class AtmosCardBindCheckoutView(APIView):
         }, status=status.HTTP_200_OK)
     
 
+# Atmos sends its callbacks only from this network (docs.atmos.uz, "Callback API")
+ATMOS_CALLBACK_NETWORK = ipaddress.ip_network("92.63.207.0/24")
+
+
+def is_atmos_request(request) -> bool:
+    """X-Real-IP is trusted only when the request came through the local nginx, else anyone could forge it."""
+    ip = request.META.get("REMOTE_ADDR") or ""
+    if ip in ("127.0.0.1", "::1"):
+        ip = request.META.get("HTTP_X_REAL_IP") or ""
+    try:
+        return ipaddress.ip_address(ip.strip()) in ATMOS_CALLBACK_NETWORK
+    except ValueError:
+        return False
+
+
 class AtmosCardBindCallbackView(APIView):
     authentication_classes = []
     permission_classes = []
@@ -687,8 +704,15 @@ class AtmosCardBindCallbackView(APIView):
         card_id = request.data.get("card_id")
         account = request.data.get("account")
 
-        # if api_key != os.environ["ATMOS_API_KEY_BIND"]:
-        #     return Response({"status": 0, "message": "Invalid API key"}, status=status.HTTP_403_FORBIDDEN)
+        if not is_atmos_request(request):
+            logger.warning("Atmos card bind callback refused: not from the Atmos network")
+            return Response({"status": 0, "message": "Forbidden"}, status=status.HTTP_403_FORBIDDEN)
+
+        # only logged for now: once the log shows that Atmos sends our key, a wrong one can be refused
+        api_key_ok = hmac.compare_digest(
+            str(request.data.get("api_key") or "").encode(), os.environ.get("ATMOS_API_KEY_BIND", "").encode(),
+        )
+        logger.info("Atmos card bind callback: card_id=%s account=%s api_key_ok=%s", card_id, account, api_key_ok)
 
         if not card_id or not account:
             return Response({"status": 0, "message": "card_id and account are required"}, status=status.HTTP_400_BAD_REQUEST)
@@ -698,16 +722,16 @@ class AtmosCardBindCallbackView(APIView):
             return Response({"status": 0, "message": "User not found"}, status=status.HTTP_404_NOT_FOUND)
 
         try:
-            access_token = AtmosAuthService.get_access_token()
-            data = AtmosBindWithCheckoutService.get_cards_list(
-                access_token=access_token,
+            matched_card = AtmosBindWithCheckoutService.find_card(
+                access_token=AtmosAuthService.get_access_token(), card_id=card_id,
             )
-            cards_data = data.get("cardDataSmallList")
-            
-        except Exception as e:
-            cards_data = []
+        except Exception:
+            logger.exception("Atmos card bind: card list failed, card_id=%s account=%s", card_id, account)
+            return Response({"status": 0, "message": "Card list is unavailable"}, status=status.HTTP_502_BAD_GATEWAY)
 
-        matched_card = next((card for card in cards_data if str(card.get("card_id")) == str(card_id)), None)
+        if not matched_card:
+            logger.error("Atmos card bind: card not in the Atmos list, card_id=%s account=%s", card_id, account)
+            return Response({"status": 0, "message": "Card not found"}, status=status.HTTP_404_NOT_FOUND)
 
         card_info, created = CustomerCard.objects.update_or_create(
             card_id=str(card_id),

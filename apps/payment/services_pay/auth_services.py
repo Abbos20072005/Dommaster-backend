@@ -109,7 +109,7 @@ class AtmosBindWithCheckoutService:
         return response.json()
 
     @staticmethod
-    def get_cards_list(access_token: str):
+    def get_cards_list(access_token: str, page: int = 1, page_size: int = 100):
         response = requests.post(
             url=f"https://apigw.atmos.uz/partner/list-cards",
             headers={
@@ -117,13 +117,29 @@ class AtmosBindWithCheckoutService:
                 "Content-Type": "application/json",
             },
             json={
-                "page": 1,
-                "page_size": 10
+                "page": page,
+                "page_size": page_size
             },
             timeout=5,
         )
         response.raise_for_status()
         return response.json()
+
+    @classmethod
+    def find_card(cls, access_token: str, card_id, max_pages: int = 50) -> dict | None:
+        """The bound card of the merchant by its Atmos id; None = not in the list. The list has no documented
+        order or page size limit, so all the pages are read until an empty one (or one with nothing new)."""
+        seen = set()
+        for page in range(1, max_pages + 1):
+            cards = cls.get_cards_list(access_token=access_token, page=page).get("cardDataSmallList") or []
+            for card in cards:
+                if str(card.get("card_id")) == str(card_id):
+                    return card
+            ids = {str(card.get("card_id")) for card in cards}
+            if ids <= seen:
+                return None
+            seen |= ids
+        return None
 
 
 
