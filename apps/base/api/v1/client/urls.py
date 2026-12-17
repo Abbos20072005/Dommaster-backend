@@ -1,7 +1,7 @@
 from django.urls import path
 from .views import BannerViewSet, ChatViewSet, AboutUsViewSet, PromocodeViewSet, NewsViewSet, ArticlesViewSet, \
     ReviewsViewSet, VideoViewSet, DeleteButtonViewSet, BaseInformationViewSet, BranchViewSet, NotificationViewSet, \
-    StoreViewSet
+    StoreViewSet, AppVersionViewSet
 
 urlpatterns = [
     path("banner/", BannerViewSet.as_view({"get": "banner_list"}), name="banner_list"),
@@ -25,6 +25,7 @@ urlpatterns = [
     path("video/<int:pk>/", VideoViewSet.as_view({"get": "video_detail"}), name="video_detail"),
     path("delete-button/", DeleteButtonViewSet.as_view({"get": "delete_button"}), name="delete_button"),
     path("info/", BaseInformationViewSet.as_view({"get": "base_info"}), name="base_info"),
+    path("app-version/", AppVersionViewSet.as_view({"get": "check_version"}), name="app_version"),
     path("notifications/", NotificationViewSet.as_view({"get": "notification_list"}), name="notification_list"),
     path("notifications/unread-count/", NotificationViewSet.as_view({"get": "notification_unread_count"}),
          name="notification_unread_count"),

@@ -1,3 +1,4 @@
+from .app_version import AppVersionSerializer
 from .banner import BannerSerializer, BannerStatsSerializer, BannerTargetSerializer
 from .branch import MarketBranchReorderSerializer, MarketBranchSerializer, ScheduleDaySerializer, ScheduleField
 from .chat import ChatCustomerSerializer, ChatLastMessageSerializer, ChatSerializer, ChatStatsSerializer, ChatReadSerializer, \
@@ -8,6 +9,7 @@ from .site_info import SiteInfoSerializer
 from .notification import NotificationAudienceSerializer, NotificationSerializer, NotificationStatsSerializer
 
 __all__ = [
+    "AppVersionSerializer",
     "SiteInfoSerializer",
     "FaqItemSerializer", "FaqReorderSerializer",
     "NotificationAudienceSerializer", "NotificationSerializer", "NotificationStatsSerializer",

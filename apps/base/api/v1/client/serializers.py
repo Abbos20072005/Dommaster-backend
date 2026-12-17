@@ -1,7 +1,8 @@
 from rest_framework import serializers
 from apps.base.models import Banner, Chat, LoyaltyCard, AboutUs, Messages, Promocodes, News, Articles, Reviews, Video, DeleteButton, \
-    BaseInformation, MarketBranch, Notification, BRANCH_TYPE_CHOICES, FaqItem
+    BaseInformation, MarketBranch, Notification, BRANCH_TYPE_CHOICES, FaqItem, AppVersion
 from apps.base.api.v1.admin.serializers.branch import ScheduleDaySerializer
+from apps.base import app_version
 from apps.base.stores import localized_snapshot, open_state
 from apps.service.attributes import request_language
 
@@ -273,6 +274,31 @@ class BaseInformationSerializer(serializers.ModelSerializer):
             "google_play_url",
             "app_store_url",
         )
+
+
+class AppVersionQuerySerializer(serializers.Serializer):
+    platform = serializers.ChoiceField(choices=AppVersion.PLATFORM_CHOICES)
+    version = serializers.CharField(max_length=60, help_text="Installed version, e.g. 1.4.2 (a +build tail is ignored)")
+
+    def validate_version(self, value):
+        parsed = app_version.parse(value)
+        if parsed is None:
+            raise serializers.ValidationError("Versiya formati: 1.4.2")
+        return parsed
+
+
+class AppVersionSerializer(serializers.ModelSerializer):
+    """`installed_version` (parsed) comes in the context."""
+    update = serializers.SerializerMethodField()
+    store_url = serializers.URLField(read_only=True, allow_null=True)
+
+    class Meta:
+        model = AppVersion
+        fields = ("update", "latest_version", "min_version", "store_url", "message")
+
+    def get_update(self, obj) -> str:
+        return app_version.update_state(self.context["installed_version"], obj.min_version, obj.latest_version,
+                                        obj.store_url)
 
 
 class MarketBranchSerializer(serializers.ModelSerializer):

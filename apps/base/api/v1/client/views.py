@@ -15,10 +15,11 @@ from .serializers import BannerSerializer, MessageSerializer, MessageCreateSeria
     ArticlesDetailSerializer, ReviewsSerializer, ReviewsDetailSerializer, VideoSerializer, PromocodeSerializer, \
     DeleteButtonSerializer, BaseInformationSerializer, MarketBranchSerializer, NotificationSerializer, \
     NotificationListParamsSerializer, NotificationUnreadCountSerializer, StoreSerializer, \
-    FaqCategorySerializer, FaqQuerySerializer, ChatReadRequestSerializer, ChatReadResultSerializer, ChatUnreadCountSerializer
+    FaqCategorySerializer, FaqQuerySerializer, ChatReadRequestSerializer, ChatReadResultSerializer, ChatUnreadCountSerializer, \
+    AppVersionQuerySerializer, AppVersionSerializer
 from apps.base import chat as chat_state
 from apps.base.models import Banner, Chat, AboutUs, Messages, Promocodes, News, Articles, Reviews, Video, DeleteButton, \
-    BaseInformation, MarketBranch, Notification, NotificationRead, FaqItem
+    BaseInformation, MarketBranch, Notification, NotificationRead, FaqItem, AppVersion
 from apps.base import faq
 from apps.base.stores import pickup_stores
 from apps.service.attributes import request_language
@@ -518,6 +519,25 @@ class BaseInformationViewSet(ViewSet):
     def base_info(self, request):
         base_info = BaseInformation.load()
         serializer = BaseInformationSerializer(base_info, context={"request": request})
+        return Response(data={"result": serializer.data, "ok": True}, status=status.HTTP_200_OK)
+
+
+class AppVersionViewSet(ViewSet):
+    @extend_schema(
+        summary="App update check",
+        description="Called by the mobile app on start. `update`: `required` - the installed version is older than "
+                    "`min_version`, the app must not be used until updated; `optional` - a newer version is out, offer "
+                    "it; `none` - nothing to do. `message` in the Accept-Language language (null = the app's own text).",
+        parameters=[AppVersionQuerySerializer],
+        responses={200: AppVersionSerializer()},
+        tags=["Base"]
+    )
+    def check_version(self, request):
+        query = AppVersionQuerySerializer(data=request.query_params)
+        if not query.is_valid():
+            raise CustomApiException(error_code=ErrorCodes.VALIDATION_FAILED, message=query.errors)
+        serializer = AppVersionSerializer(AppVersion.load(query.validated_data["platform"]),
+                                          context={"installed_version": query.validated_data["version"]})
         return Response(data={"result": serializer.data, "ok": True}, status=status.HTTP_200_OK)
 
 

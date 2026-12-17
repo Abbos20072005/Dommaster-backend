@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from abstract_model.base_model import BaseModel
+from apps.base.app_version import VERSION_VALIDATOR
 from apps.authorization.models import Customer, FcmToken
 from ckeditor_uploader.fields import RichTextUploadingField
 from django.contrib.contenttypes.models import ContentType
@@ -534,6 +535,37 @@ class BaseInformation(BaseModel):
         verbose_name = "Базовая информация"
         verbose_name_plural = "Базовая информация"
 
+
+class AppVersion(BaseModel):
+    """Update rule of the mobile app: one row per platform, `load()`. The store link is `BaseInformation`'s."""
+    IOS, ANDROID = "ios", "android"
+    PLATFORM_CHOICES = ((IOS, "iOS"), (ANDROID, "Android"))
+
+    platform = models.CharField(max_length=10, choices=PLATFORM_CHOICES, unique=True, verbose_name="Платформа")
+    latest_version = models.CharField(
+        max_length=40, blank=True, default="", validators=[VERSION_VALIDATOR], verbose_name="Последняя версия",
+        help_text="Старее = предложение обновиться; пусто = не предлагать")
+    min_version = models.CharField(
+        max_length=40, blank=True, default="", validators=[VERSION_VALIDATOR], verbose_name="Минимальная версия",
+        help_text="Старее = обязательное обновление; пусто = никогда")
+    message = models.TextField(max_length=1000, blank=True, null=True, verbose_name="Текст об обновлении")
+
+    @classmethod
+    def load(cls, platform):
+        return cls.objects.get_or_create(platform=platform)[0]
+
+    @property
+    def store_url(self):
+        info = BaseInformation.load()
+        return (info.app_store_url if self.platform == self.IOS else info.google_play_url) or None
+
+    def __str__(self):
+        return f"{self.platform} {self.latest_version}"
+
+    class Meta:
+        ordering = ("platform",)
+        verbose_name = "Версия приложения"
+        verbose_name_plural = "Версии приложения"
 
 
 def default_faq_page_keys():

@@ -1,4 +1,5 @@
-from .models import News, Banner, Video, Promocodes, AboutUs, MarketBranch, Notification, FaqItem, BaseInformation
+from .models import News, Banner, Video, Promocodes, AboutUs, MarketBranch, Notification, FaqItem, BaseInformation, \
+    AppVersion
 from modeltranslation.translator import translator, TranslationOptions
 
 
@@ -52,3 +53,10 @@ class BaseInformationOption(TranslationOptions):
 
 
 translator.register(BaseInformation, BaseInformationOption)
+
+
+class AppVersionOption(TranslationOptions):
+    fields = ("message",)
+
+
+translator.register(AppVersion, AppVersionOption)

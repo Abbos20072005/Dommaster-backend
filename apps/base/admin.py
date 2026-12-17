@@ -1,6 +1,6 @@
 from django.contrib import admin
 from .models import Banner, Chat, AboutUs, Messages, Promocodes, News, Articles, Reviews, Video, DeleteButton, \
-    LoyaltyCard, Notification, BaseInformation, MarketBranch
+    LoyaltyCard, Notification, BaseInformation, MarketBranch, AppVersion
 from apps.base import chat as chat_state
 from apps.base.admin_actions import make_visible, make_hidden, activate, deactivate, mark_as_answer, get_model_fields
 
@@ -146,3 +146,8 @@ class NotificationAdmin(admin.ModelAdmin):
 @admin.register(BaseInformation)
 class BaseInformationAdmin(admin.ModelAdmin):
     list_display = get_model_fields(BaseInformation)
+
+
+@admin.register(AppVersion)
+class AppVersionAdmin(admin.ModelAdmin):
+    list_display = ("platform", "latest_version", "min_version", "updated_at")

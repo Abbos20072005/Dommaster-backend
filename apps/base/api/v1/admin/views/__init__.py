@@ -1,3 +1,4 @@
+from .app_version import AppVersionViewSet
 from .banner import BannerViewSet
 from .branch import MarketBranchViewSet
 from .chat import ChatViewSet, MessageViewSet
@@ -7,6 +8,7 @@ from .notification import NotificationViewSet
 from .site_info import SiteInfoAPIView
 
 __all__ = [
+    "AppVersionViewSet",
     "SiteInfoAPIView",
     "FaqItemViewSet",
     "NotificationViewSet",
