@@ -3,6 +3,7 @@ from django.db import models
 from django.db.models import F
 from abstract_model.base_model import BaseModel
 from apps.authorization.utils import validate_number
+from utils import platform as platforms
 import uuid
 from django.utils import timezone
 
@@ -100,10 +101,12 @@ class Customer(BaseModel):
 
 class CustomerVisit(BaseModel):
     """A day the customer used the app / site with their token (any client API request).
-    One row per customer × day, written by `apps/authorization/visits.record_visit`; read by the dashboard
-    `active_users` chart."""
+    One row per customer × day × platform (the `X-Platform` header, "" = not sent), written by
+    `apps/authorization/visits.record_visit`; read by the dashboard `active_users` chart (distinct customers)."""
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="visits", verbose_name="Клиент")
     day = models.DateField(verbose_name="День")
+    platform = models.CharField(max_length=10, choices=platforms.CHOICES, blank=True, default="",
+                                verbose_name="Платформа")
 
     def __str__(self):
         return f"{self.customer_id}: {self.day}"
@@ -111,7 +114,8 @@ class CustomerVisit(BaseModel):
     class Meta:
         verbose_name = "Посещение клиента"
         verbose_name_plural = "Посещения клиентов"
-        constraints = [models.UniqueConstraint(fields=["customer", "day"], name="uniq_customer_visit_day")]
+        constraints = [models.UniqueConstraint(fields=["customer", "day", "platform"],
+                                               name="uniq_customer_visit_day_platform")]
         indexes = [models.Index(fields=["day"], name="idx_customer_visit_day")]
 
 

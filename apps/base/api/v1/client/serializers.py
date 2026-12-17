@@ -5,6 +5,7 @@ from apps.base.api.v1.admin.serializers.branch import ScheduleDaySerializer
 from apps.base import app_version
 from apps.base.stores import localized_snapshot, open_state
 from apps.service.attributes import request_language
+from utils import platform as platforms
 
 
 class DeleteButtonSerializer(serializers.Serializer):
@@ -221,14 +222,24 @@ class ChatUnreadCountSerializer(serializers.Serializer):
 
 
 class MessageCreateSerializer(serializers.ModelSerializer):
+    platform = serializers.ChoiceField(
+        choices=platforms.CHOICES, required=False, allow_blank=True, default="",
+        help_text="Where the message is written: site / ios / android; not sent = the `X-Platform` header, "
+                  "else unknown (stored for statistics only)")
+
     class Meta:
         model = Messages
         fields = (
             "id",
             "chat",
             "message",
-            "image"
+            "image",
+            "platform"
         )
+
+    def validate(self, attrs):
+        attrs["platform"] = platforms.of_request(self.context["request"], attrs.get("platform"))
+        return attrs
 
 
 class LoyaltyCardSerializer(serializers.ModelSerializer):

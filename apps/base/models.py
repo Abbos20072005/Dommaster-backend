@@ -12,6 +12,7 @@ from apps.authorization.models import Customer, FcmToken
 from ckeditor_uploader.fields import RichTextUploadingField
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.fields import GenericForeignKey
+from utils import platform as platforms
 from utils.slug import slug_with_id
 
 BRANCH_TYPE_CHOICES = (
@@ -182,6 +183,10 @@ class Messages(BaseModel):
     # in the staff group: the bot's post of a customer's message / the employee's reply an answer came from
     telegram_message_id = models.BigIntegerField(null=True, blank=True, db_index=True,
                                                  verbose_name="ID сообщения в Telegram")
+    # where a customer's message was written: site / ios / android (`utils.platform`), "" = unknown / an answer /
+    # a message older than the field
+    platform = models.CharField(max_length=10, choices=platforms.CHOICES, blank=True, default="",
+                                verbose_name="Платформа")
 
     def __str__(self):
         return str(self.id)

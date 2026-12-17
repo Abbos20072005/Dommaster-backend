@@ -139,6 +139,7 @@ Ishchi navbat uchun: `GET chats/?unanswered=true` (eng kutib qolgani oxirida —
 | `message` | matn |
 | `image` | rasm (`POST` / `PATCH` da multipart) |
 | `is_answer` | faqat o'qiladi: `true` = operator javobi, `false` = mijozning xabari |
+| `platform` | faqat o'qiladi: mijoz xabari qayerdan yozilgan — `site` / `ios` / `android`, `""` = noma'lum (klient yubormagan, eski xabar yoki operator javobi) |
 | `author` | faqat o'qiladi: javobni yozgan xodim (`{id, username, full_name}`); Telegram guruhidan yozilgan bo'lsa — `admin`; mijoz xabarida va eski javoblarda `null` |
 | `telegram_message_id` | faqat o'qiladi: xodimlar guruhidagi xabar id'si (mijoz xabarida — bot posti, javobda — xodimning reply'i); panelda yozilgan javobda va eski xabarlarda `null` |
 | `is_read` | faqat o'qiladi: xabarni **qarshi tomon** o'qiganmi — mijoz xabarini operator, operator javobini mijoz |

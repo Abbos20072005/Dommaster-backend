@@ -7,6 +7,7 @@ from exceptions.error_exception import CustomApiException
 from exceptions.error_messages import ErrorCodes
 from .models import Customer
 from .visits import record_visit
+from utils import platform as platforms
 
 
 class CustomJwtAuthentication(JWTAuthentication):
@@ -19,7 +20,7 @@ class CustomJwtAuthentication(JWTAuthentication):
         if result and isinstance(result[0], Customer):
             # the dashboard active users chart + the customer's language (only when the client sent one)
             language = translation.get_language() if request.headers.get('Accept-Language') else None
-            record_visit(result[0], language)
+            record_visit(result[0], language, platforms.of_request(request))
         return result
 
     def get_user(self, validated_token):

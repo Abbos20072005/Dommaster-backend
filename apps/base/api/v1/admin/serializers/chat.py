@@ -75,8 +75,9 @@ class MessageSerializer(serializers.ModelSerializer):
     class Meta:
         model = Messages
         fields = ("id", "chat", "message", "image", "is_answer", "author", "telegram_message_id", "is_read", "read_at",
-                  "created_at", "updated_at")
-        read_only_fields = ("is_answer", "telegram_message_id", "is_read", "read_at", "created_at", "updated_at")
+                  "platform", "created_at", "updated_at")
+        read_only_fields = ("is_answer", "telegram_message_id", "is_read", "read_at", "platform", "created_at",
+                            "updated_at")
 
     def validate(self, attrs):
         instance = self.instance

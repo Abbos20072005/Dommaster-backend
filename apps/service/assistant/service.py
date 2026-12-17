@@ -106,6 +106,9 @@ def conversation_for(conversation_id, viewer, who, language, platform):
         conversation = AssistantConversation.objects.create(
             customer_id=viewer.customer_id, session_id="" if viewer.customer_id else who,
             language=language, platform=platform or "")
+    elif platform and not conversation.platform:
+        conversation.platform = platform
+        conversation.save(update_fields=["platform", "updated_at"])
     return conversation
 
 

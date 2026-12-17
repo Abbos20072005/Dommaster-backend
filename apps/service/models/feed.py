@@ -2,6 +2,7 @@ from django.db import models
 
 from abstract_model.base_model import BaseModel
 from apps.authorization.models import Customer
+from .choices import ORDER_CHANNEL
 from .product import Product
 
 
@@ -26,6 +27,9 @@ class InterestEvent(BaseModel):
     query = models.CharField(max_length=255, blank=True, default="", verbose_name="Поисковый запрос")
     item_category_ids = models.JSONField(default=list, blank=True, verbose_name="Предметные категории результатов")
     results_count = models.PositiveIntegerField(null=True, blank=True, verbose_name="Найдено товаров")
+    # the `X-Platform` header (site / ios / android), "" = not sent
+    platform = models.CharField(max_length=10, choices=ORDER_CHANNEL, blank=True, default="",
+                                verbose_name="Платформа")
 
     def __str__(self):
         return f"{self.event_type} #{self.id}"

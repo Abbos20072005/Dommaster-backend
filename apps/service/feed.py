@@ -17,6 +17,7 @@ from django.utils import timezone
 from apps.service.models import CartItem, Favourites, FeedImpression, InterestEvent, OrderItem, Product, \
     ProductImage, ProductItemCategory, ProductVariantItem, RecentlyViewedProducts
 from apps.service.models.choices import ORDER_CANCELED
+from utils import platform as platforms
 
 logger = logging.getLogger(__name__)
 
@@ -163,7 +164,8 @@ def record_view(request, product_id):
         viewer = Viewer.of(request)
         if viewer.customer_id or viewer.device_id:
             InterestEvent.objects.create(event_type=InterestEvent.VIEW, customer_id=viewer.customer_id,
-                                         device_id=viewer.device_id, product_id=product_id)
+                                         device_id=viewer.device_id, product_id=product_id,
+                                         platform=platforms.of_request(request))
     except Exception:
         logger.exception("feed: view event was not saved")
 
@@ -177,7 +179,7 @@ def record_search(request, query, item_category_ids, results_count):
         if not query or not (viewer.customer_id or viewer.device_id):
             return
         values = {"query": query, "item_category_ids": [pk for pk in item_category_ids if pk][:SEARCH_CATEGORIES],
-                  "results_count": results_count}
+                  "results_count": results_count, "platform": platforms.of_request(request)}
         cache_key = f"feed:search:{viewer.key}"
         previous = cache.get(cache_key)
         if previous and (query.lower().startswith(previous[1]) or previous[1].startswith(query.lower())):

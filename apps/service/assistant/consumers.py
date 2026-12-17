@@ -28,6 +28,7 @@ from apps.service.api.v1.client.assistant_serializers import AssistantChatSerial
 from exceptions.error_messages import ErrorCodes, error_messages
 from . import service
 from .gemini import AssistantError
+from utils import platform as platforms
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +138,7 @@ class AssistantConsumer(AsyncJsonWebsocketConsumer):
             try:
                 conversation, question, answer = service.begin(
                     feed.Viewer.of(request), service.client_ip(request.META), data["message"],
-                    data.get("conversation_id"), self.language, data.get("platform"))
+                    data.get("conversation_id"), self.language, platforms.of_request(request, data.get("platform")))
             except service.AssistantDisabled:
                 send(error_event(ErrorCodes.ASSISTANT_DISABLED))
                 return

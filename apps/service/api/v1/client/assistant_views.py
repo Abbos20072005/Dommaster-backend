@@ -11,6 +11,7 @@ from apps.service.assistant.gemini import AssistantError, AssistantTimeout
 from apps.service.attributes import request_language
 from exceptions.error_exception import CustomApiException
 from exceptions.error_messages import ErrorCodes
+from utils import platform as platforms
 from .assistant_serializers import (AssistantChatSerializer, AssistantConversationSerializer,
                                     AssistantImageSearchResultSerializer, AssistantImageSearchSerializer,
                                     AssistantReplySerializer)
@@ -55,7 +56,7 @@ class AssistantViewSet(ViewSet):
         try:
             conversation, question, answer = service.begin(
                 feed.Viewer.of(request), service.client_ip(request.META), data["message"],
-                data.get("conversation_id"), language, data.get("platform"))
+                data.get("conversation_id"), language, platforms.of_request(request, data.get("platform")))
             result = service.reply(conversation, question, answer, language, request)
         except service.AssistantDisabled:
             raise CustomApiException(error_code=ErrorCodes.ASSISTANT_DISABLED)

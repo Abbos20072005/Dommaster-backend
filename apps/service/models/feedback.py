@@ -3,6 +3,7 @@ from django.db import models
 
 from abstract_model.base_model import BaseModel
 from apps.authorization.models import Customer
+from .choices import ORDER_CHANNEL
 from .product import Product
 
 
@@ -14,6 +15,9 @@ class Comment(BaseModel):
                                          verbose_name="Рейтинг продукта")
     comment = models.TextField(verbose_name="Коментарий")
     is_visible = models.BooleanField(default=True, verbose_name="Виден")
+    # where it was written: the `X-Platform` header of `comment_create` (site / ios / android), "" = not sent
+    platform = models.CharField(max_length=10, choices=ORDER_CHANNEL, blank=True, default="",
+                                verbose_name="Платформа")
 
     def __str__(self):
         return str(self.id)
@@ -65,6 +69,9 @@ class Questions(BaseModel):
                                 verbose_name="Продукт")
     question = models.TextField(verbose_name="Вопрос")
     is_visible = models.BooleanField(default=True, verbose_name="Виден")
+    # where it was written: the `X-Platform` header of `question_create` (site / ios / android), "" = not sent
+    platform = models.CharField(max_length=10, choices=ORDER_CHANNEL, blank=True, default="",
+                                verbose_name="Платформа")
 
     def __str__(self):
         return self.product.name

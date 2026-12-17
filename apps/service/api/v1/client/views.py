@@ -38,6 +38,7 @@ from apps.base.models import Banner
 from apps.base.api.v1.client.serializers import BannerSerializer
 from apps.base.telegram import send_comment_to_telegram, send_question_to_telegram
 from utils.pyment_link import generate_link
+from utils import platform as platforms
 from apps.payment.services_pay.auth_services import AtmosAuthService, AtmosHoldService
 from apps.service import catalog_export, feed, filter_pages, funnel, home, merchant_feed, product_links, seo_redirects
 from apps.service.models import (
@@ -1312,7 +1313,7 @@ class CommentViewSet(ViewSet):
 
         images = serializer.validated_data.pop("images", None)
 
-        comment = serializer.save()
+        comment = serializer.save(platform=platforms.of_request(request))
         if images:
             for image in images:
                 CommentImages.objects.create(
@@ -2237,7 +2238,7 @@ class QuestionsViewSet(ViewSet):
                 error_code=ErrorCodes.VALIDATION_FAILED, message=serializer.errors
             )
 
-        send_question_to_telegram(serializer.save())
+        send_question_to_telegram(serializer.save(platform=platforms.of_request(request)))
         return Response(
             data={"result": serializer.data, "ok": True}, status=status.HTTP_201_CREATED
         )
