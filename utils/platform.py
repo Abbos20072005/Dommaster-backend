@@ -8,9 +8,12 @@ PLATFORMS = (SITE, IOS, ANDROID)
 CHOICES = ((SITE, "Сайт"), (IOS, "iOS"), (ANDROID, "Android"))
 
 
+def known(value):
+    """A known platform (case and outer spaces ignored), anything else -> ""."""
+    value = value.strip().lower() if isinstance(value, str) else ""
+    return value if value in PLATFORMS else ""
+
+
 def of_request(request, sent=""):
     """`sent` (a body field) when it is a known platform, else the `X-Platform` header, else ""."""
-    if sent in PLATFORMS:
-        return sent
-    value = (request.META.get("HTTP_X_PLATFORM") or "").strip().lower()
-    return value if value in PLATFORMS else ""
+    return known(sent) or known(request.META.get("HTTP_X_PLATFORM"))

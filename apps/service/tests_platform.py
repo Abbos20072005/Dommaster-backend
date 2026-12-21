@@ -63,5 +63,7 @@ class PlatformTests(TestCase):
         self.assertEqual(post(APIClient(HTTP_X_PLATFORM="android")), "android")
         browser = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0"
         self.assertEqual(post(APIClient(HTTP_USER_AGENT=browser)), "")  # the User-Agent is never read
-        self.assertEqual(APIClient().post("/api/v1/base/chat/", {"message": "x", "platform": "web"},
-                                          format="json").status_code, 400)
+        # an unknown body value never refuses the message: the header, else unknown
+        self.assertEqual(post(APIClient(HTTP_X_PLATFORM="ios"), platform="web"), "ios")
+        self.assertEqual(post(APIClient(), platform="web"), "")
+        self.assertEqual(post(APIClient(), platform=" Android "), "android")

@@ -222,10 +222,11 @@ class ChatUnreadCountSerializer(serializers.Serializer):
 
 
 class MessageCreateSerializer(serializers.ModelSerializer):
-    platform = serializers.ChoiceField(
-        choices=platforms.CHOICES, required=False, allow_blank=True, default="",
-        help_text="Where the message is written: site / ios / android; not sent = the `X-Platform` header, "
-                  "else unknown (stored for statistics only)")
+    # any string: statistics only, so an unknown value never refuses the message (it is stored as "")
+    platform = serializers.CharField(
+        required=False, allow_blank=True, default="",
+        help_text="Where the message is written: site / ios / android (case ignored); not sent or another value = "
+                  "the `X-Platform` header, else unknown (stored for statistics only)")
 
     class Meta:
         model = Messages
