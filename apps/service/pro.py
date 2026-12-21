@@ -1,4 +1,5 @@
-"""PRO projects (BLD-291..293): a PRO customer links order items to own projects and sees what each project cost.
+"""Projects (BLD-291..293, open to every customer since BLD-747): a customer links order items to own projects and
+sees what each project cost.
 
 Money is Decimal, in 0.01. An item costs `unit_price` (price after the product discount, kept at order time) × quantity;
 the order's promocode discount and delivery are split between all items of the order in proportion to these sums
@@ -36,11 +37,11 @@ def money(value):
 
 # --- access ---------------------------------------------------------------------------------------------------------
 
-def pro_customer(request):
-    """The request's customer when it is PRO (role prorab), else 403 (projects of a former PRO stay in the db, hidden)."""
-    customer = Customer.objects.filter(id=request.user.id).first()
-    if not customer or not customer.is_pro:
-        raise CustomApiException(error_code=ErrorCodes.PRO_REQUIRED)
+def project_customer(request):
+    """The request's customer, whatever the role (BLD-747: projects are for both user and prorab)."""
+    customer = Customer.objects.filter(id=request.user.id, is_deleted=False).first()
+    if not customer:
+        raise CustomApiException(error_code=ErrorCodes.FORBIDDEN)
     return customer
 
 

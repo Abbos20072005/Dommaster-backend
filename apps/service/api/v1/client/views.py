@@ -72,7 +72,7 @@ from apps.service.models import (
 from apps.service.attributes import attribute_values_prefetch, request_language
 from apps.service.product_filters import apply_attribute_filters, build_available_filters, category_filters
 from apps.service.search import search_products
-from apps.service.pro import money
+from apps.service.pro import link_items, money
 from .serializers import (
     ProductEventCreateSerializer,
     FilterPageListItemSerializer,
@@ -2377,7 +2377,9 @@ class OrderViewSet(ViewSet):
         description="Create order. Delivery is free (`delivery_price` stored as 0 whatever is sent) when the "
                     "checked cart items cost `base/info/` `free_delivery_from` or more. Pickup "
                     "(`delivery_type=1` + `branch_id` of `base/stores/`) only while `base/info/` "
-                    "`pickup_enabled` is true, else 400.",
+                    "`pickup_enabled` is true, else 400. `project_id` (optional) = the customer's active "
+                    "project: every item of the order is linked to it; another customer's / archived / unknown "
+                    "project → 400 (`error_code` 5, `detail.project_id`).",
         request=OrderCreateSerializer(),
         responses={201: OrderSerializer()},
         tags=["Order"],
@@ -2506,6 +2508,8 @@ class OrderViewSet(ViewSet):
             ]
             OrderItem.objects.bulk_create(order_items)
             cart_items.delete()
+            if serializer.validated_data.get("project_id"):
+                link_items(order.customer, order.id, serializer.validated_data["project_id"])
 
             payment_type = serializer.validated_data.get("payment_type")
             payment_method = serializer.validated_data.get("payment_method")
@@ -2543,9 +2547,7 @@ class OrderViewSet(ViewSet):
         if not order:
             raise CustomApiException(error_code=ErrorCodes.NOT_FOUND)
 
-        # projects of a customer who is no longer PRO are hidden
-        show_projects = Customer.objects.filter(id=request.user.id, role=Customer.Role.PRORAB).exists()
-        serializer = OrderDetailSerializer(order, context={"request": request, "show_projects": show_projects})
+        serializer = OrderDetailSerializer(order, context={"request": request})
         return Response(
             data={"result": serializer.data, "ok": True}, status=status.HTTP_200_OK
         )

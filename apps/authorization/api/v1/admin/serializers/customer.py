@@ -104,10 +104,14 @@ class RoleChangeAuthorSerializer(serializers.ModelSerializer):
 
 class RoleHistorySerializer(serializers.ModelSerializer):
     changed_by = RoleChangeAuthorSerializer(read_only=True, allow_null=True)
+    by_customer = serializers.SerializerMethodField(help_text="True = the customer changed it, `channel` = platform")
 
     class Meta:
         model = CustomerRoleChange
-        fields = ("id", "old_value", "new_value", "changed_by", "reason", "created_at")
+        fields = ("id", "old_value", "new_value", "by_customer", "channel", "changed_by", "reason", "created_at")
+
+    def get_by_customer(self, obj) -> bool:
+        return obj.channel != CustomerRoleChange.ADMIN
 
 
 class CustomerNoteSerializer(serializers.ModelSerializer):

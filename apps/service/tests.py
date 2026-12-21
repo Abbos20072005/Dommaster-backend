@@ -102,7 +102,7 @@ class RoleTests(ApiTestCase):
         self.customer.refresh_from_db()
         self.assertEqual(self.customer.role, "user")
 
-    def test_customer_cannot_change_own_role(self):
+    def test_profile_update_does_not_change_role(self):
         client = self.client_for(self.customer)
         me = client.get("/api/v1/auth/auth/me/").data["result"]
         self.assertEqual(me["role"], "user")
@@ -118,6 +118,65 @@ class RoleTests(ApiTestCase):
         self.assertEqual((order.role_at_order, pro_order.role_at_order), ("user", "prorab"))
 
 
+class SelfRoleTests(ApiTestCase):
+    """BLD-747: the customer switches user <-> prorab by themselves."""
+    URL = "/api/v1/auth/customer/role/"
+
+    def setUp(self):
+        self.customer = make_customer("+998900000011")
+        self.other = make_customer("+998900000012")
+        self.client_ = self.client_for(self.customer)
+        self.staff = get_user_model().objects.create_user("admin", password="x", is_staff=True)
+        self.admin = APIClient()
+        self.admin.force_authenticate(self.staff)
+
+    def switch(self, role, **headers):
+        return self.client_.post(self.URL, {"role": role}, format="json", **headers)
+
+    def test_switch_and_history(self):
+        response = self.switch("prorab", HTTP_X_PLATFORM="ios")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["result"]["role"], "prorab")
+        # no reason needed for the customer's own revoke
+        response = self.client_.post(self.URL, {"role": "user", "platform": "site"}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+
+        self.customer.refresh_from_db()
+        self.other.refresh_from_db()
+        self.assertEqual((self.customer.role, self.other.role), ("user", "user"))
+
+        history = self.admin.get(f"/api/v1/admin/customers/{self.customer.id}/role-history/").data["results"]
+        self.assertEqual([(row["old_value"], row["new_value"], row["by_customer"], row["channel"], row["changed_by"])
+                          for row in history],
+                         [("prorab", "user", True, "site", None), ("user", "prorab", True, "ios", None)])
+        activity = self.admin.get(f"/api/v1/admin/customers/{self.customer.id}/activity/").data["results"]
+        self.assertEqual((activity[0]["text"], activity[0]["channel"]), ("Mijoz o'zi oddiy turga o'tdi", "site"))
+
+        # staff rows are marked as such, the admin reason rule is unchanged
+        url = f"/api/v1/admin/customers/{self.customer.id}/role/"
+        self.assertEqual(self.admin.post(url, {"role": "prorab"}, format="json").status_code, 200)
+        self.assertEqual(self.admin.post(url, {"role": "user"}, format="json").status_code, 400)
+        latest = self.admin.get(f"/api/v1/admin/customers/{self.customer.id}/role-history/").data["results"][0]
+        self.assertEqual((latest["by_customer"], latest["channel"], latest["changed_by"]["id"]),
+                         (False, "admin", self.staff.id))
+
+    def test_refused(self):
+        response = self.switch("user")
+        self.assertEqual((response.status_code, response.data["error_code"]), (400, 5))
+        self.assertEqual(self.switch("boss").status_code, 400)
+        self.assertEqual(APIClient().post(self.URL, {"role": "prorab"}, format="json").status_code, 401)
+
+    def test_daily_limit(self):
+        for role in ("prorab", "user", "prorab"):
+            self.assertEqual(self.switch(role).status_code, 200)
+        response = self.switch("user")
+        self.assertEqual((response.status_code, response.data["error_code"]), (429, 53))
+        # staff changes are not limited and don't use the customer's changes up
+        change_role(self.customer.id, Customer.Role.USER, self.staff, "test")
+        self.customer.refresh_from_db()
+        self.assertEqual(self.customer.role, "user")
+
+
 class ProjectApiTests(ApiTestCase):
     def setUp(self):
         self.customer = make_customer("+998900000002", PRO)
@@ -129,10 +188,13 @@ class ProjectApiTests(ApiTestCase):
         return (client or self.client_pro).post("/api/v1/pro/projects/", {"name": name, "address": "Chilonzor"},
                                                 format="json")
 
-    def test_plain_customer_gets_403_and_foreign_project_404(self):
-        plain = make_customer("+998900000003")
-        response = self.client_for(plain).get("/api/v1/pro/projects/")
-        self.assertEqual((response.status_code, response.data["error_code"]), (403, 34))
+    def test_plain_customer_has_projects_and_foreign_project_404(self):
+        plain = self.client_for(make_customer("+998900000003"))
+        self.assertEqual(self.create("Oddiy uy", plain).status_code, 201)
+        self.assertEqual(len(plain.get("/api/v1/pro/projects/").data["result"]), 1)
+        response = plain.get("/api/v1/pro/dashboard/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(response.data["result"]["projects"]), 1)
 
         other = make_customer("+998900000004", PRO)
         project_id = self.create("Begona", self.client_for(other)).data["result"]["id"]
@@ -161,7 +223,7 @@ class ProjectApiTests(ApiTestCase):
         self.assertEqual((response.status_code, response.data["error_code"]), (409, 36))
         self.assertEqual(self.client_pro.delete(f"/api/v1/pro/projects/{empty}/").status_code, 204)
 
-    def test_revoked_pro_hides_projects(self):
+    def test_revoked_pro_keeps_projects(self):
         project = self.create("Dacha").data["result"]["id"]
         order, (item,) = make_order(self.customer, [(self.product, 2)])
         self.client_pro.post(f"/api/v1/pro/orders/{order.id}/link/", {"project_id": project}, format="json")
@@ -169,12 +231,9 @@ class ProjectApiTests(ApiTestCase):
         self.assertEqual(detail["order_items"][0]["project"], {"id": project, "name": "Dacha"})
 
         change_role(self.customer.id, Customer.Role.USER, None, "test")
-        self.assertEqual(self.client_pro.get("/api/v1/pro/projects/").status_code, 403)
-        self.assertIsNone(self.client_pro.get(f"/api/v1/order/{order.id}/").data["result"]["order_items"][0]["project"])
-        self.assertTrue(Project.objects.filter(id=project).exists())
-
-        change_role(self.customer.id, PRO, None)
         self.assertEqual(len(self.client_pro.get("/api/v1/pro/projects/").data["result"]), 1)
+        self.assertEqual(self.client_pro.get(f"/api/v1/order/{order.id}/").data["result"]["order_items"][0]["project"],
+                         {"id": project, "name": "Dacha"})
 
 
 class LinkTests(ApiTestCase):
@@ -377,3 +436,39 @@ class UnchangedFlowsTests(ApiTestCase):
         self.assertEqual(sorted(order.order_items.values_list("unit_price", "quantity")),
                          [(D("50000.00"), 1), (D("90000.00"), 2)])
         self.assertFalse(CartItem.objects.filter(cart=cart).exists())
+        self.assertFalse(order.order_items.filter(project__isnull=False).exists())
+
+    def checkout(self, customer, **body):
+        cart, _ = Cart.objects.get_or_create(customer=customer)
+        CartItem.objects.get_or_create(cart=cart, product=self.p1, defaults={"quantity": 2})
+        CartItem.objects.get_or_create(cart=cart, product=self.p2, defaults={"quantity": 1})
+        CustomerAddresses.objects.get_or_create(customer=customer, name="Uy", is_default=True)
+        return self.client_for(customer).post("/api/v1/order/", {
+            "payment_type": 1, "delivery_type": 0, "delivery_price": "20000", **body}, format="json")
+
+    def test_checkout_with_project(self):
+        customer = make_customer("+998900000013")  # plain customer, not PRO
+        project = Project.objects.create(customer=customer, name="Dacha")
+        response = self.checkout(customer, project_id=project.id)
+        self.assertEqual(response.status_code, 201, response.data)
+
+        order = Order.objects.get(id=response.data["order_id"])
+        self.assertEqual(list(order.order_items.values_list("project_id", flat=True)), [project.id, project.id])
+        self.assertEqual(OrderItemProjectChange.objects.filter(order=order, action=OrderItemProjectChange.LINK)
+                         .count(), 2)
+
+        # paid -> counted on the dashboard: 90 000 × 2 + 50 000 goods, 20 000 delivery
+        order.payment_status = 2
+        order.save(update_fields=["payment_status"])
+        totals = self.client_for(customer).get("/api/v1/pro/dashboard/").data["result"]["totals"]
+        self.assertEqual((D(str(totals["goods"])), D(str(totals["delivery"]))), (D("230000"), D("20000")))
+
+    def test_checkout_refuses_foreign_or_archived_project(self):
+        customer = make_customer("+998900000014")
+        foreign = Project.objects.create(customer=self.customer, name="Begona")
+        archived = Project.objects.create(customer=customer, name="Eski", status=Project.ARCHIVED)
+        for project_id in (foreign.id, archived.id, 999999):
+            response = self.checkout(customer, project_id=project_id)
+            self.assertEqual((response.status_code, response.data["error_code"]), (400, 5), project_id)
+            self.assertIn("project_id", response.data["detail"])
+        self.assertFalse(Order.objects.filter(customer=customer).exists())

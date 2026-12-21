@@ -55,6 +55,7 @@ class ErrorCodes(Enum):
     IMAGE_UNSUPPORTED_TYPE = 50
     IMAGE_LIMIT_EXCEEDED = 51
     ASSISTANT_TIMEOUT = 52
+    ROLE_CHANGE_LIMIT = 53
 
 
 error_messages = {
@@ -117,6 +118,8 @@ error_messages = {
          "http_status": status.HTTP_415_UNSUPPORTED_MEDIA_TYPE},
     51: {"result": "Daily limit of searches by a picture is used up", "http_status": status.HTTP_429_TOO_MANY_REQUESTS},
     52: {"result": "The assistant did not answer in time, try again", "http_status": status.HTTP_504_GATEWAY_TIMEOUT},
+    53: {"result": "The account type can be changed at most 3 times in 24 hours",
+         "http_status": status.HTTP_429_TOO_MANY_REQUESTS},
 }
 
 

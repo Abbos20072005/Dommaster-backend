@@ -1,18 +1,35 @@
 # PRO: projects and expenses
 
-A PRO customer splits what they buy between their projects (a house, an office, a client's flat) and sees what
-each project cost. PRO is given by the staff in the admin panel — the customer can't turn it on.
+A customer splits what they buy between their projects (a house, an office, a client's flat) and sees what
+each project cost. **Since BLD-747 projects work for every customer** — `user` (oddiy) and `prorab` (PRO) alike;
+the `/api/v1/pro/` endpoints never answer 403 / `error_code` 34 any more.
 
-All endpoints need `Authorization: Bearer <access token>` (no token → 401). A customer who is not PRO gets
-**403**, `error_code` 34, on every `/api/v1/pro/` endpoint — use it to hide the PRO section.
+All endpoints need `Authorization: Bearer <access token>` (no token → 401).
 
 ## Is the customer PRO?
 
 PRO = the old prorab: `GET /api/v1/auth/auth/me/` → `result.role` = `prorab` (`user` = not PRO), the same field as
-before. It is read-only now: sending `role` to `PATCH /api/v1/auth/customer/update/` changes nothing — only the staff
-set it.
+before. `PATCH /api/v1/auth/customer/update/` still ignores `role`; the customer switches it with
+`POST /api/v1/auth/customer/role/` (below), the staff in the admin panel.
 
-When PRO is taken away the projects are kept, just hidden (403); when it is given back they come back as they were.
+### Switching the type (customer)
+
+`POST /api/v1/auth/customer/role/`
+
+```json
+{ "role": "prorab", "platform": "ios" }
+```
+
+- `role`: `user` (oddiy) / `prorab` (PRO). `platform` (optional): `site` / `ios` / `android`; without it the
+  `X-Platform` header is used — it goes to the history the admin panel shows ("Mijozning o'zi · Ilova").
+- 200 → `result` = the profile, the same shape as `auth/me/` (`id, full_name, phone_number, email, role, avatar`).
+- the same role as now → 400, `error_code` 5, `detail.role`; an unknown role → 400 (5).
+- at most **3 changes in 24 hours** → the 4th: **429**, `error_code` 53. Changes by the staff don't count.
+- only the signed-in customer's own type can be changed (there is no customer id in the request).
+- the type changes nothing about prices or payment; the projects and their links stay as they are either way.
+
+Tokens issued before the switch keep the old `role` claim — read the type from the answer / `auth/me/`, not from
+the token.
 
 ## Projects
 
@@ -61,10 +78,16 @@ When PRO is taken away the projects are kept, just hidden (403); when it is give
 `POST /api/v1/pro/orders/<order_id>/unlink/` with `{ "item_ids": [...] }` (or `{}` for the whole order) removes
 the project — same answer.
 
-Orders placed before the customer became PRO (prorab) can be linked as well (temporary rule).
+Any order of the customer can be linked, whatever the type was when it was placed.
+
+**At checkout**: `POST /api/v1/order/` takes an optional `project_id` — an **active** project of the customer
+(`GET /api/v1/pro/projects/?status=active` → `id`, `name` for the picker). Every item of the new order is linked to
+it (the same link as `link/` above, can be changed later). Someone else's / archived / unknown project → 400,
+`error_code` 5, `detail.project_id`: `["Project not found or archived"]`, no order is made. No `project_id` →
+as before.
 
 **Order detail** `GET /api/v1/order/<id>/`: every `order_items[]` has `project` — `{"id", "name"}` or `null`
-(not linked, or the customer is not PRO).
+(not linked).
 
 **Not linked yet**: `GET /api/v1/pro/orders/unlinked/?page=&page_size=` — orders (not canceled) with at least one
 item without a project, newest first, the usual page (`totalElements`, `content`, ...); a row:

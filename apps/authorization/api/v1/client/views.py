@@ -7,6 +7,8 @@ from utils.send_notification import send_notification
 from apps.authorization.models import Customer, OTP, FcmToken, CustomerAddresses, PasswordResetToken, \
     CustomerActivity
 from apps.authorization.activity import platform_of, record as record_activity
+from apps.authorization.roles import SELF_CHANGES_PER_DAY, RoleError, RoleLimitError, change_role
+from utils import platform as platforms
 from rest_framework.response import Response
 from rest_framework import status
 from drf_spectacular.utils import extend_schema, OpenApiResponse
@@ -19,7 +21,7 @@ from .serializers import CustomerSerializer, LoginSerializer, RegisterSerializer
     OTPResendSerializer, ChangePasswordSerializer, ForgotPasswordSerializer, CustomerAddressesSerializer, \
     CustomerAddressesUpdateSerializer, CustomerAddressesCreateSerializer, ResetPasswordSerializer, FCMTokenSerializer, \
     FCMTokenRequestSerializer, FCMTokenDeleteSerializer, TokenRefreshSerializer, PhoneAuthSerializer, \
-    TelegramOTPSerializer
+    TelegramOTPSerializer, RoleSwitchSerializer
 from django.utils import timezone
 from apps.integration.eskiz import EskizOTP
 from utils.send_notification import send_notification_to_customer
@@ -268,6 +270,34 @@ class AuthViewSet(ViewSet):
 
         serializer.save()
         return Response(data={"result": serializer.data, "ok": True}, status=status.HTTP_202_ACCEPTED)
+
+    @extend_schema(
+        summary="Change own account type",
+        description="`role` user (oddiy) / prorab (PRO) of the signed-in customer; written to the history the admin "
+                    "panel shows. The same role → 400 (`error_code` 5), more than "
+                    f"{SELF_CHANGES_PER_DAY} changes in 24 hours → 429 (`error_code` 53). Projects work for both "
+                    "roles and stay as they are.",
+        request=RoleSwitchSerializer,
+        responses={200: CustomerSerializer()},
+        tags=["Auth"]
+    )
+    def change_own_role(self, request):
+        serializer = RoleSwitchSerializer(data=request.data)
+        if not serializer.is_valid():
+            raise CustomApiException(error_code=ErrorCodes.VALIDATION_FAILED, message=serializer.errors)
+        customer = Customer.objects.filter(id=request.user.id, is_deleted=False).first()
+        if not customer:
+            raise CustomApiException(error_code=ErrorCodes.FORBIDDEN)
+
+        channel = platforms.of_request(request, serializer.validated_data.get("platform")) or None
+        try:
+            customer = change_role(customer.pk, serializer.validated_data["role"], channel=channel)
+        except RoleLimitError:
+            raise CustomApiException(error_code=ErrorCodes.ROLE_CHANGE_LIMIT)
+        except RoleError as e:
+            raise CustomApiException(error_code=ErrorCodes.VALIDATION_FAILED, message={"role": [str(e)]})
+        return Response(data={"result": CustomerSerializer(customer, context={"request": request}).data, "ok": True},
+                        status=status.HTTP_200_OK)
 
     @extend_schema(
         summary="Change password",

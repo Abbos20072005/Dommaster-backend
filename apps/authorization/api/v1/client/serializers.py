@@ -101,8 +101,14 @@ class CustomerSerializer(serializers.ModelSerializer):
             "role",
             "avatar",
         )
-        # role prorab = PRO: changed only by staff (admin API), a profile update can't set it
+        # role prorab = PRO: changed by `auth/customer/role/` (kept in the history), a profile update can't set it
         read_only_fields = ("role",)
+
+
+class RoleSwitchSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=Customer.Role.choices, help_text="user = oddiy, prorab = PRO")
+    platform = serializers.CharField(required=False, allow_blank=True,
+                                     help_text="site / ios / android; without it the `X-Platform` header")
 
 
 class CustomerAddressesSerializer(serializers.ModelSerializer):

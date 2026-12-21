@@ -19,6 +19,7 @@ class IsAuthenticatedMiddleware(MiddlewareMixin):
             "auth_me",
             "change_password",
             "update_customer_info",
+            "change_own_role",
             "addresses_list",
             "address_update",
             "promocode_checker",

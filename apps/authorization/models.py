@@ -38,7 +38,7 @@ class Customer(BaseModel):
     email = models.EmailField(blank=True, null=True, verbose_name="Электронная почта")
     password = models.CharField(blank=True, null=True, verbose_name="Пароль")
     verified = models.BooleanField(default=False, verbose_name="Подтвержден")
-    # prorab = PRO customer (projects, expenses); changed only by staff, history in CustomerRoleChange
+    # prorab = PRO customer; changed by staff or the customer (`roles.change_role`), history in CustomerRoleChange
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.USER, verbose_name="Роль")
     is_blocked = models.BooleanField(default=False, db_index=True, verbose_name="Заблокирован")
     last_login = models.DateTimeField(blank=True, null=True, db_index=True, verbose_name="Последний вход")
@@ -120,9 +120,16 @@ class CustomerVisit(BaseModel):
 
 
 class CustomerRoleChange(BaseModel):
-    """One change of `Customer.role` by staff (grant / revoke PRO = prorab); revoking needs a reason."""
+    """One change of `Customer.role` (prorab = PRO) by staff (admin API, revoking needs a reason) or by the customer
+    (client `auth/customer/role/`)."""
+    ADMIN = 'admin'
+    CHANNEL_CHOICES = (*Customer.Platform.choices, (ADMIN, 'Админ панель'))
+
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="role_changes",
                                  verbose_name="Клиент")
+    # admin = staff; site / ios / android / null (platform not sent) = the customer did it
+    channel = models.CharField(max_length=10, choices=CHANNEL_CHOICES, blank=True, null=True, default=ADMIN,
+                               verbose_name="Канал")
     old_value = models.CharField(max_length=20, choices=Customer.Role.choices, verbose_name="Было")
     new_value = models.CharField(max_length=20, choices=Customer.Role.choices, verbose_name="Стало")
     changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,

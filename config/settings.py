@@ -491,6 +491,7 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "StaffStatusEnum": "apps.authorization.models.StaffProfile.Status",
         "CustomerPlatformEnum": "apps.authorization.models.Customer.Platform",
+        "CustomerRoleEnum": "apps.authorization.models.Customer.Role",
         # used by more than one serializer
         "BannerPlacementEnum": "apps.base.models.Banner.PLACEMENT_CHOICES",
         "BannerStatusEnum": "apps.base.models.Banner.STATUS_CHOICES",

@@ -7,7 +7,8 @@ from apps.authorization.models import CustomerAddresses
 from apps.service.models import Product, ProductCategory, ProductItemCategory, ProductSubCategory, ProductImage, Comment, \
     Order, OrderItem, Brand, Sale, AddsBrands, Favourites, Cart, CartItem, ProductCharacteristics, Questions, \
     RecentlyViewedProducts, Service, CommentReply, CommentImages, QuestionsReply, \
-    ProductVariantGroup, ProductVariantItem, ProductItemCategoryFilterSchema, HomeBlock, FilterPage, ORDER_CHANNEL
+    ProductVariantGroup, ProductVariantItem, ProductItemCategoryFilterSchema, HomeBlock, FilterPage, ORDER_CHANNEL, \
+    Project
 from apps.service.models.choices import PAYMENT_ON_DELIVERY
 from apps.service import catalog_export, feed, merchant_feed, product_links
 from apps.service.attributes import display_value, product_attribute_values, request_language
@@ -125,6 +126,18 @@ class OrderCreateSerializer(serializers.Serializer):
     receiver_phone = serializers.CharField(max_length=14, required=False, allow_null=True, allow_blank=True)
     branch_id = serializers.IntegerField(required=False, help_text="Pickup store (`base/stores/`), "
                                                                    "required for delivery_type=1")
+    project_id = serializers.IntegerField(required=False, allow_null=True,
+                                          help_text="Customer's active project (`pro/projects/?status=active`): "
+                                                    "every item of the order is linked to it")
+
+    def validate_project_id(self, value):
+        if value is None:
+            return None
+        project = Project.objects.filter(id=value, customer_id=self.context["request"].user.id,
+                                         status=Project.ACTIVE).first()
+        if not project:
+            raise serializers.ValidationError("Project not found or archived")
+        return project.id
 
     def validate_delivery_price(self, value):
         normalized = normalize_delivery_price(value)
@@ -1118,7 +1131,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
         )
 
     def get_project(self, obj) -> OrderItemProjectSerializer(allow_null=True):
-        if not self.context.get("show_projects") or obj.project is None:
+        if obj.project is None:
             return None
         return {"id": obj.project.id, "name": obj.project.name}
 

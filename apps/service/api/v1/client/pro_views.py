@@ -16,7 +16,6 @@ from .pro_serializers import (
 )
 
 TAGS = ["PRO"]
-FORBIDDEN_NOTE = " Not a PRO customer → 403 (`error_code` 34)."
 
 PERIOD_PARAMETERS = [
     OpenApiParameter(name="from", location=OpenApiParameter.QUERY, type=OpenApiTypes.DATE,
@@ -48,10 +47,10 @@ def category_name(request):
 
 
 class ProViewSet(ViewSet):
-    """PRO customer's projects and their expenses (apps/service/pro.py)."""
+    """Customer's projects and their expenses (apps/service/pro.py), for every role."""
 
     def _project(self, request, pk, customer=None):
-        customer = customer or pro.pro_customer(request)
+        customer = customer or pro.project_customer(request)
         return pro.get_project(customer, pk)
 
     def _project_data(self, project):
@@ -60,14 +59,14 @@ class ProViewSet(ViewSet):
 
     @extend_schema(
         summary="PRO projects",
-        description="Customer's projects, newest first; `?status=active|archived`." + FORBIDDEN_NOTE,
+        description="Customer's projects, newest first; `?status=active|archived`.",
         parameters=[OpenApiParameter(name="status", location=OpenApiParameter.QUERY, type=OpenApiTypes.STR,
                                      enum=["active", "archived"])],
         responses={200: ProjectSerializer(many=True)},
         tags=TAGS,
     )
     def project_list(self, request):
-        customer = pro.pro_customer(request)
+        customer = pro.project_customer(request)
         params = validated(ProjectListQuerySerializer, request.query_params)
         projects = pro.projects_with_counts(customer)
         if params.get("status"):
@@ -77,20 +76,20 @@ class ProViewSet(ViewSet):
     @extend_schema(
         summary="Create PRO project",
         description="`name` 3-100 characters, unique among the customer's active projects (case-insensitive, "
-                    "`error_code` 35)." + FORBIDDEN_NOTE,
+                    "`error_code` 35).",
         request=ProjectSerializer,
         responses={201: ProjectSerializer},
         tags=TAGS,
     )
     def project_create(self, request):
-        customer = pro.pro_customer(request)
+        customer = pro.project_customer(request)
         data = validated(ProjectSerializer, request.data)
         project = pro.save_project(pro.Project(customer=customer, **data))
         return ok(self._project_data(project), status.HTTP_201_CREATED)
 
     @extend_schema(
         summary="PRO project detail",
-        description="Another customer's project → 404." + FORBIDDEN_NOTE,
+        description="Another customer's project → 404.",
         responses={200: ProjectSerializer},
         tags=TAGS,
     )
@@ -99,7 +98,7 @@ class ProViewSet(ViewSet):
 
     @extend_schema(
         summary="Update PRO project",
-        description="Partial update of `name`, `address`, `comment`." + FORBIDDEN_NOTE,
+        description="Partial update of `name`, `address`, `comment`.",
         request=ProjectSerializer,
         responses={200: ProjectSerializer},
         tags=TAGS,
@@ -117,7 +116,7 @@ class ProViewSet(ViewSet):
     @extend_schema(
         summary="Delete PRO project",
         description="Only a project without linked order items; with items → 409 (`error_code` 36), "
-                    "archive it instead." + FORBIDDEN_NOTE,
+                    "archive it instead.",
         responses={204: OpenApiResponse(description="Project deleted")},
         tags=TAGS,
     )
@@ -127,7 +126,7 @@ class ProViewSet(ViewSet):
 
     @extend_schema(
         summary="Archive PRO project",
-        description="Items stay linked and keep counting; no new items can be linked to it." + FORBIDDEN_NOTE,
+        description="Items stay linked and keep counting; no new items can be linked to it.",
         request=None,
         responses={200: ProjectSerializer},
         tags=TAGS,
@@ -137,7 +136,7 @@ class ProViewSet(ViewSet):
 
     @extend_schema(
         summary="Restore PRO project",
-        description="Back to active; an active project with the same name → 400 (`error_code` 35)." + FORBIDDEN_NOTE,
+        description="Back to active; an active project with the same name → 400 (`error_code` 35).",
         request=None,
         responses={200: ProjectSerializer},
         tags=TAGS,
@@ -149,13 +148,13 @@ class ProViewSet(ViewSet):
         summary="PRO project summary",
         description="Expenses of the project: paid, not canceled orders, by the order date. Goods = price after the "
                     "product discount × quantity less the item's share of the promocode discount; delivery = the "
-                    "item's share of the order's delivery (both split by the item sums)." + FORBIDDEN_NOTE,
+                    "item's share of the order's delivery (both split by the item sums).",
         parameters=PERIOD_PARAMETERS,
         responses={200: ProjectSummarySerializer},
         tags=TAGS,
     )
     def project_summary(self, request, pk):
-        customer = pro.pro_customer(request)
+        customer = pro.project_customer(request)
         project = self._project(request, pk, customer)
         period = validated(PeriodSerializer, request.query_params)
         expenses = pro.linked_expenses(customer, period.get("from"), period.get("to"), project_id=project.id)
@@ -169,13 +168,13 @@ class ProViewSet(ViewSet):
     @extend_schema(
         summary="PRO project items",
         description="Linked order items of the project with their amounts (as in the summary), newest order "
-                    "first, paginated." + FORBIDDEN_NOTE,
+                    "first, paginated.",
         parameters=PERIOD_PARAMETERS + PAGE_PARAMETERS,
         responses={200: ProjectItemSerializer(many=True)},
         tags=TAGS,
     )
     def project_items(self, request, pk):
-        customer = pro.pro_customer(request)
+        customer = pro.project_customer(request)
         project = self._project(request, pk, customer)
         params = validated(PeriodPageSerializer, request.query_params)
         expenses = pro.linked_expenses(customer, params.get("from"), params.get("to"), project_id=project.id)
@@ -185,13 +184,13 @@ class ProViewSet(ViewSet):
     @extend_schema(
         summary="PRO dashboard",
         description="Totals of every project of the customer (active and archived, zeros included) and goods by "
-                    "root category (adds up to `totals.goods`)." + FORBIDDEN_NOTE,
+                    "root category (adds up to `totals.goods`).",
         parameters=PERIOD_PARAMETERS,
         responses={200: DashboardSerializer},
         tags=TAGS,
     )
     def dashboard(self, request):
-        customer = pro.pro_customer(request)
+        customer = pro.project_customer(request)
         period = validated(PeriodSerializer, request.query_params)
         expenses = pro.linked_expenses(customer, period.get("from"), period.get("to"))
         data = {
@@ -204,13 +203,13 @@ class ProViewSet(ViewSet):
     @extend_schema(
         summary="Orders with unlinked items",
         description="Customer's not canceled orders with at least one item not linked to a project, newest "
-                    "first." + FORBIDDEN_NOTE,
+                    "first.",
         parameters=PAGE_PARAMETERS,
         responses={200: UnlinkedOrderSerializer(many=True)},
         tags=TAGS,
     )
     def unlinked_orders(self, request):
-        customer = pro.pro_customer(request)
+        customer = pro.project_customer(request)
         params = validated(PeriodPageSerializer, request.query_params)
         return ok(get_pro_paginator(pro.orders_with_unlinked_items(customer), params["page"], params["page_size"],
                                     UnlinkedOrderSerializer, {"request": request}))
@@ -220,27 +219,26 @@ class ProViewSet(ViewSet):
         description="Links every item of the order (no `item_ids`) or the given ones to the active project. "
                     "Items linked to another project → 409 (`error_code` 37, `detail.conflicting_item_ids`), "
                     "nothing changed; send again with `force: true` to move them. Canceled order → 400 (39), "
-                    "archived project → 400 (38), someone else's order / project → 404." + FORBIDDEN_NOTE,
+                    "archived project → 400 (38), someone else's order / project → 404.",
         request=LinkItemsSerializer,
         responses={200: LinkResultSerializer},
         tags=TAGS,
     )
     def order_link(self, request, pk):
-        customer = pro.pro_customer(request)
+        customer = pro.project_customer(request)
         data = validated(LinkItemsSerializer, request.data)
         order = pro.link_items(customer, pk, data["project_id"], data.get("item_ids"), data["force"])
         return ok(LinkResultSerializer(order).data)
 
     @extend_schema(
         summary="Unlink order items",
-        description="Removes the project from every item of the order (no `item_ids`) or the given ones."
-                    + FORBIDDEN_NOTE,
+        description="Removes the project from every item of the order (no `item_ids`) or the given ones.",
         request=UnlinkItemsSerializer,
         responses={200: LinkResultSerializer},
         tags=TAGS,
     )
     def order_unlink(self, request, pk):
-        customer = pro.pro_customer(request)
+        customer = pro.project_customer(request)
         data = validated(UnlinkItemsSerializer, request.data)
         order = pro.unlink_items(customer, pk, data.get("item_ids"))
         return ok(LinkResultSerializer(order).data)

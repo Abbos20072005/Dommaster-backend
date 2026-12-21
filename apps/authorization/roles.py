@@ -1,31 +1,52 @@
-"""Customer role: prorab = PRO (projects, expenses). Granted / revoked by staff only (admin API), every change is
-kept in CustomerRoleChange."""
-from django.db import transaction
+"""Customer role: prorab = PRO. Changed by staff (admin API) or by the customer (client `auth/customer/role/`);
+every change is kept in CustomerRoleChange. Projects work for both roles and are never touched by a change."""
+from datetime import timedelta
 
-from apps.authorization.activity import record_admin
+from django.db import transaction
+from django.utils import timezone
+
+from apps.authorization.activity import record
 from apps.authorization.models import Customer, CustomerActivity, CustomerRoleChange
+
+ADMIN = CustomerRoleChange.ADMIN
+# changes a customer may make by themselves in 24 hours (staff changes don't count)
+SELF_CHANGES_PER_DAY = 3
 
 
 class RoleError(Exception):
     pass
 
 
+class RoleLimitError(RoleError):
+    pass
+
+
+def self_changes_left(customer_id):
+    since = timezone.now() - timedelta(days=1)
+    used = CustomerRoleChange.objects.filter(customer_id=customer_id, created_at__gte=since) \
+        .exclude(channel=ADMIN).count()
+    return max(SELF_CHANGES_PER_DAY - used, 0)
+
+
 @transaction.atomic
-def change_role(customer_id, new_role, user, reason=""):
-    """Sets the customer's role and writes the history row. Revoking PRO (prorab -> user) needs a reason.
-    Projects of the customer are never touched: the client API hides them while the customer is not prorab."""
+def change_role(customer_id, new_role, user=None, reason="", channel=ADMIN):
+    """Sets the customer's role and writes the history row. `channel` admin = staff `user` (revoking PRO needs a
+    reason), else the customer's own change from that platform (site / ios / android / None), limited per day."""
     customer = Customer.objects.select_for_update().get(pk=customer_id)
     old_role = customer.role
     reason = (reason or "").strip()
+    by_staff = channel == ADMIN
     if old_role == new_role:
         raise RoleError(f"Role is already {new_role}.")
-    if old_role == Customer.Role.PRORAB and not reason:
+    if by_staff and old_role == Customer.Role.PRORAB and not reason:
         raise RoleError("A reason is required to revoke PRO.")
+    if not by_staff and not self_changes_left(customer.pk):
+        raise RoleLimitError(f"At most {SELF_CHANGES_PER_DAY} changes in 24 hours.")
 
     customer.role = new_role
     customer.save(update_fields=["role", "updated_at"])
-    CustomerRoleChange.objects.create(customer=customer, old_value=old_role, new_value=new_role, changed_by=user,
-                                      reason=reason)
-    record_admin(customer, CustomerActivity.Kind.ROLE_CHANGED, user, old_value=old_role, new_value=new_role,
-                 reason=reason)
+    CustomerRoleChange.objects.create(customer=customer, old_value=old_role, new_value=new_role,
+                                      changed_by=user if by_staff else None, reason=reason, channel=channel)
+    record(customer, CustomerActivity.Kind.ROLE_CHANGED, channel=channel, actor=user if by_staff else None,
+           old_value=old_role, new_value=new_role, reason=reason, by_customer=not by_staff)
     return customer

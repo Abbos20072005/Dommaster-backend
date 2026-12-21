@@ -48,6 +48,9 @@ def activity_text(activity):
     if kind == Kind.UNBLOCKED:
         return "Blokdan chiqarildi"
     if kind == Kind.ROLE_CHANGED:
+        if data.get("by_customer"):
+            return "Mijoz o'zi PRO ga o'tdi" if data.get("new_value") == Customer.Role.PRORAB \
+                else "Mijoz o'zi oddiy turga o'tdi"
         text = "PRO berildi" if data.get("new_value") == Customer.Role.PRORAB else "PRO bekor qilindi"
         return text + (f" ({data['reason']})" if data.get("reason") else "")
     if kind == Kind.PHONE_REVEALED:
