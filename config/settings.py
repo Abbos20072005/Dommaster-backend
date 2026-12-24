@@ -311,7 +311,7 @@ AUTH_PASSWORD_VALIDATORS = [
 CACHES = {
     "default": {
         "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": "redis://127.0.0.1:6379/1",
+        "LOCATION": os.getenv("CACHE_REDIS_URL") or "redis://127.0.0.1:6379/1",
         "OPTIONS": {
             # Use DefaultClient for connection pooling
             "CLIENT_CLASS": "django_redis.client.DefaultClient",

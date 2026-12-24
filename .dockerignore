@@ -1,0 +1,32 @@
+# secrets: mounted at run time, never in the image
+.env
+.env.*
+utils/dommaster_service_key.json
+
+# data that lives on the host
+media/
+private/
+logs/
+staticfiles/
+
+# not needed at run time
+.git/
+.github/
+.claude/
+.idea/
+.vscode/
+.DS_Store
+env/
+venv/
+.venv/
+docs/
+reports/
+research_notes/
+config/gunicorn/
+/CLAUDE.md
+/AGENTS.md
+**/__pycache__/
+**/*.pyc
+Dockerfile
+docker-compose.yml
+.dockerignore

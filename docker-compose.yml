@@ -1,0 +1,103 @@
+# Backend in Docker on an Ubuntu host. Outside Docker: Postgres (DB_* of .env) and nginx.
+# Images and other files are folders of the host, mounted into the containers.
+#
+# network_mode: host on purpose:
+#   - Postgres of the same server stays reachable at localhost, without opening it to a Docker network;
+#   - nginx keeps proxying to 127.0.0.1:<port>, nothing listens on a public address;
+#   - the Atmos card callback trusts X-Real-IP only from 127.0.0.1 (apps/payment, is_atmos_request);
+#     behind a Docker bridge the request comes from 172.x and card binding answers 403.
+#
+# Settings of this file (.env, all optional): APP_UID, APP_GID, MEDIA_DIR, STATIC_DIR, PRIVATE_DIR, LOGS_DIR,
+# WEB_PORT, WS_PORT, REDIS_PORT, WEB_WORKERS, WEB_THREADS, CELERY_CONCURRENCY.
+name: dommaster
+
+x-app: &app
+  image: dommaster-backend
+  build: .
+  network_mode: host
+  user: "${APP_UID:-1000}:${APP_GID:-1000}"
+  init: true
+  restart: unless-stopped
+  environment: &app-env
+    # these win over the same names in .env (load_dotenv does not override)
+    CELERY_ENABLED: "1"
+    CACHE_REDIS_URL: redis://127.0.0.1:${REDIS_PORT:-6380}/1
+    CELERY_BROKER_URL: redis://127.0.0.1:${REDIS_PORT:-6380}/2
+    CHANNEL_LAYER_URL: redis://127.0.0.1:${REDIS_PORT:-6380}/3
+  # create_host_path: false = a wrong path stops the start instead of silently mounting a new empty folder
+  volumes:
+    # mounted, not env_file: python-dotenv reads it as before (compose would change a "$" in a password)
+    - {type: bind, source: ./.env, target: /app/.env, read_only: true, bind: {create_host_path: false}}
+    - type: bind
+      source: ./utils/dommaster_service_key.json
+      target: /app/utils/dommaster_service_key.json
+      read_only: true
+      bind: {create_host_path: false}
+    - {type: bind, source: "${MEDIA_DIR:-./media}", target: /app/media, bind: {create_host_path: false}}
+    - {type: bind, source: "${STATIC_DIR:-./staticfiles}", target: /app/staticfiles, bind: {create_host_path: false}}
+    - {type: bind, source: "${PRIVATE_DIR:-./private}", target: /app/private, bind: {create_host_path: false}}
+    - {type: bind, source: "${LOGS_DIR:-./logs}", target: /app/logs, bind: {create_host_path: false}}
+  depends_on:
+    redis:
+      condition: service_healthy
+  logging: &logging
+    driver: json-file
+    options: {max-size: "20m", max-file: "5"}
+
+services:
+  # HTTP
+  web:
+    <<: *app
+    command:
+      - gunicorn
+      - config.wsgi:application
+      - --bind=127.0.0.1:${WEB_PORT:-8000}
+      - --workers=${WEB_WORKERS:-3}
+      - --threads=${WEB_THREADS:-4}
+      # the AI answers wait for Gemini up to 30 s a call, the .xlsx exports take several seconds
+      - --timeout=120
+      - --worker-tmp-dir=/dev/shm
+    healthcheck: &tcp-check
+      # a TCP check: an HTTP one would fill the request log and needs 127.0.0.1 in ALLOWED_HOSTS
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', ${WEB_PORT:-8000}), 3).close()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # WebSocket (/ws/): the AI assistant and the admin chat
+  ws:
+    <<: *app
+    command: ["daphne", "-b", "127.0.0.1", "-p", "${WS_PORT:-8001}", "config.asgi:application"]
+    healthcheck:
+      <<: *tcp-check
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', ${WS_PORT:-8001}), 3).close()"]
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "config", "worker", "-l", "info", "--concurrency=${CELERY_CONCURRENCY:-2}"]
+    # a running task (feeds, exports) may finish before the stop
+    stop_grace_period: 60s
+
+  # periodic tasks; never more than one, also not next to a beat outside Docker
+  beat:
+    <<: *app
+    command: ["celery", "-A", "config", "beat", "-l", "info", "-s", "/tmp/celerybeat-schedule"]
+
+  # cache (db 1), Celery broker (2), channel layer (3); 6380, so it does not meet a Redis of the host
+  redis:
+    image: redis:7-alpine
+    network_mode: host
+    restart: unless-stopped
+    command: ["redis-server", "--bind", "127.0.0.1", "--port", "${REDIS_PORT:-6380}", "--save", "60", "1"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "${REDIS_PORT:-6380}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+
+volumes:
+  redis_data:
