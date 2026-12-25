@@ -76,8 +76,9 @@ class AuthViewSet(ViewSet):
             .order_by("-verified", "-created_at").first()
         is_new = customer is None
         if is_new:
-            customer = Customer.objects.create(
-                phone_number=phone, registration_channel=platform_of(serializer.validated_data.get("platform")))
+            # body `platform` first, else the X-Platform header (the app sends only the header)
+            channel = platform_of(platforms.of_request(request, serializer.validated_data.get("platform")))
+            customer = Customer.objects.create(phone_number=phone, registration_channel=channel)
 
         otp = create_otp(customer)
         send_otp_sms(phone, otp)
@@ -554,7 +555,8 @@ class OTPViewSet(ViewSet):
         if customer.is_deleted:
             raise CustomApiException(error_code=ErrorCodes.USER_DOES_NOT_EXIST)
 
-        platform = platform_of(serializer.validated_data.get("platform"))
+        # body `platform` first, else the X-Platform header (the app sends only the header)
+        platform = platform_of(platforms.of_request(request, serializer.validated_data.get("platform")))
         first_time = not customer.verified
         customer.verified = True
         update_fields = ["verified"]

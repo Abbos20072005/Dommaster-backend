@@ -162,6 +162,42 @@ class CustomersAdminTest(TestCase):
         event = CustomerActivity.objects.get(customer=new)
         self.assertEqual((event.kind, event.channel), ("registered", "ios"))
 
+    def test_platform_header_when_body_has_none(self):
+        # the app sends only the X-Platform header: registration channel and last login come from it
+        with mock.patch("apps.authorization.api.v1.client.views.EskizOTP.send_otp_service"):
+            response = APIClient().post("/api/v1/auth/auth/phone/", {"phone_number": "998977776655"},
+                                        format="json", HTTP_X_PLATFORM="Android")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(Customer.objects.get(phone_number="+998977776655").registration_channel, "android")
+
+        new = make_customer("+998951112244")
+        otp = OTP.objects.create(customer=new, otp_code=12345, expire_at=timezone.now() + timedelta(minutes=2))
+        response = APIClient().post("/api/v1/auth/otp/verify/", {"otp_key": str(otp.otp_key), "otp_code": 12345},
+                                    format="json", HTTP_X_PLATFORM="ios")
+        self.assertEqual(response.status_code, 200, response.content)
+        new.refresh_from_db()
+        self.assertEqual((new.registration_channel, new.last_login_platform), ("ios", "ios"))
+
+    def test_backfill_registration_channel(self):
+        from django.core.management import call_command
+        from apps.authorization.models import CustomerVisit
+        today = timezone.now().date()
+        by_visit = make_customer("+998901110001")
+        CustomerVisit.objects.create(customer=by_visit, day=today, platform="")
+        CustomerVisit.objects.create(customer=by_visit, day=today - timedelta(days=1), platform="ios")
+        CustomerVisit.objects.create(customer=by_visit, day=today, platform="site")
+        by_token = make_customer("+998901110002")
+        FcmToken.objects.create(customer=by_token, device_id="a", fcm_token="a", platform="android")
+        unknown = make_customer("+998901110003")
+        FcmToken.objects.create(customer=unknown, device_id="b", fcm_token="b")
+        call_command("backfill_registration_channel", "--dry-run", stdout=mock.MagicMock())
+        self.assertIsNone(Customer.objects.get(pk=by_visit.pk).registration_channel)
+        call_command("backfill_registration_channel", stdout=mock.MagicMock())
+        channels = dict(Customer.objects.filter(pk__in=[by_visit.pk, by_token.pk, unknown.pk, self.vali.pk])
+                        .values_list("id", "registration_channel"))
+        self.assertEqual(channels, {by_visit.pk: "ios", by_token.pk: "android", unknown.pk: None,
+                                    self.vali.pk: "site"})
+
     def test_client_language_is_kept(self):
         client, _ = self.customer_client(self.ali)
         # the once-a-day guard lives in the shared Redis; test db ids repeat between runs
