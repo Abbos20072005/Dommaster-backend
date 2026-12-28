@@ -30,8 +30,9 @@ from django.http import FileResponse
 from django.utils.cache import get_conditional_response
 from django.utils.http import http_date
 from django.db import transaction
-from apps.base.models import BaseInformation, Promocodes
-from datetime import date, datetime
+from apps.base import promocodes
+from apps.base.models import BaseInformation
+from datetime import datetime
 from django.conf import settings
 from django.http import Http404
 from apps.base.models import Banner
@@ -2379,7 +2380,9 @@ class OrderViewSet(ViewSet):
                     "(`delivery_type=1` + `branch_id` of `base/stores/`) only while `base/info/` "
                     "`pickup_enabled` is true, else 400. `project_id` (optional) = the customer's active "
                     "project: every item of the order is linked to it; another customer's / archived / unknown "
-                    "project → 400 (`error_code` 5, `detail.project_id`).",
+                    "project → 400 (`error_code` 5, `detail.project_id`). `promocode`: an unknown code is ignored, "
+                    "a known one whose conditions are not met refuses the order (400, `error_code` 19 / 54 / 55 / "
+                    "56, see `base/promocode/checker/`); a free delivery code stores `delivery_price` 0.",
         request=OrderCreateSerializer(),
         responses={201: OrderSerializer()},
         tags=["Order"],
@@ -2442,63 +2445,32 @@ class OrderViewSet(ViewSet):
 
         # order, its items and the order.created outbox event are committed together
         with transaction.atomic():
-            promocode = Promocodes.objects.filter(
-                code=serializer.validated_data.get("promocode")
-            ).first()
+            promocode = promocodes.find(serializer.validated_data.get("promocode"), request.user.id)
+            goods_price = cart.total_price
             if promocode:
-                if promocode.expires_at < date.today():
-                    raise CustomApiException(error_code=ErrorCodes.PROMOCODE_EXPIRED)
+                promocodes.check_order(promocode, request.user, cart.total_price, customer_location)
+                goods_price = promocode.goods_after(cart.total_price)
 
-                promocode_discount_price = 0
-                if not promocode.discount_precent and promocode.discount_price:
-                    promocode_discount_price = cart.total_price - promocode.discount_price
-                elif not promocode.discount_price and promocode.discount_precent:
-                    promocode_discount_price = cart.total_price * (
-                        1 - (promocode.discount_precent / 100)
-                    )
-                # a fixed discount above the cart sum must not make the sum negative
-                promocode_discount_price = max(promocode_discount_price, 0)
+            delivery_type = serializer.validated_data.get("delivery_type", 0)
+            delivery_price = serializer.validated_data.get("delivery_price", 0.0) if delivery_type == 0 else 0
+            if delivery_price and (promocode and promocode.free_delivery
+                                   or BaseInformation.load().free_delivery(cart.total_price)):
+                delivery_price = 0
 
-                delivery_type = serializer.validated_data.get("delivery_type", 0)
-                delivery_price = serializer.validated_data.get("delivery_price", 0.0) if delivery_type == 0 else 0
-                if delivery_price and BaseInformation.load().free_delivery(cart.total_price):
-                    delivery_price = 0
-                delivery_cost = float(delivery_price)
-
-                order = Order.objects.create(
-                    customer_id=request.user.id,
-                    channel=channel,
-                    promocode_id=promocode.id,
-                    total_price=promocode_discount_price + delivery_cost,
-                    promocode_discount=max(money(cart.total_price) - money(promocode_discount_price), 0),
-                    saved_price=cart.saved_price,
-                    products_total_price=cart.products_total_price,
-                    order_location=customer_location,
-                    **(customer_location.details() if customer_location else {}),
-                    delivery_type=delivery_type,
-                    pickup_branch=store,
-                    delivery_price=delivery_price,
-                )
-            else:
-                delivery_type = serializer.validated_data.get("delivery_type", 0)
-                delivery_price = serializer.validated_data.get("delivery_price", 0.0) if delivery_type == 0 else 0
-                if delivery_price and BaseInformation.load().free_delivery(cart.total_price):
-                    delivery_price = 0
-                delivery_cost = float(delivery_price)
-
-                order = Order.objects.create(
-                    customer_id=request.user.id,
-                    channel=channel,
-                    total_price=cart.total_price + delivery_cost,
-                    promocode_discount=0,
-                    saved_price=cart.saved_price,
-                    products_total_price=cart.products_total_price,
-                    order_location=customer_location,
-                    **(customer_location.details() if customer_location else {}),
-                    delivery_type=delivery_type,
-                    pickup_branch=store,
-                    delivery_price=delivery_price,
-                )
+            order = Order.objects.create(
+                customer_id=request.user.id,
+                channel=channel,
+                promocode=promocode,
+                total_price=goods_price + float(delivery_price),
+                promocode_discount=max(money(cart.total_price) - money(goods_price), 0),
+                saved_price=cart.saved_price,
+                products_total_price=cart.products_total_price,
+                order_location=customer_location,
+                **(customer_location.details() if customer_location else {}),
+                delivery_type=delivery_type,
+                pickup_branch=store,
+                delivery_price=delivery_price,
+            )
 
             # Bulk create OrderItems and delete CartItems in 2 queries instead of N*2
             order_items = [

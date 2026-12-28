@@ -109,6 +109,7 @@ class PromocodeSerializer(serializers.ModelSerializer):
             "name",
             "code",
             "discount_precent",
+            "free_delivery",
             "expires_at"
         )
 
@@ -155,6 +156,21 @@ class NotificationUnreadCountSerializer(serializers.Serializer):
 
 class PromocodeRequestSerializer(serializers.Serializer):
     promocode = serializers.CharField(max_length=15, required=False)
+    address_id = serializers.IntegerField(required=False, allow_null=True, help_text=(
+        "Delivery address of the order; without it the customer's default one"))
+
+
+class PromocodeCheckSerializer(serializers.Serializer):
+    total_price = serializers.FloatField(help_text="Checked cart goods after the code, without the delivery")
+    saved_price = serializers.FloatField(help_text="What the code takes off the goods, 0 for a free delivery code")
+    discount_precent = serializers.IntegerField(allow_null=True, help_text="null = a fixed sum, 0 = free delivery")
+    free_delivery = serializers.BooleanField(help_text="true = the order's delivery costs 0")
+    promocode = serializers.CharField()
+
+
+class PromocodeCheckResponseSerializer(serializers.Serializer):
+    result = PromocodeCheckSerializer()
+    ok = serializers.BooleanField()
 
 
 class BannerSerializer(serializers.ModelSerializer):

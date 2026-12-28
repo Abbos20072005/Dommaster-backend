@@ -56,6 +56,9 @@ class ErrorCodes(Enum):
     IMAGE_LIMIT_EXCEEDED = 51
     ASSISTANT_TIMEOUT = 52
     ROLE_CHANGE_LIMIT = 53
+    PROMOCODE_MIN_SUM = 54
+    PROMOCODE_FIRST_ORDER_ONLY = 55
+    PROMOCODE_TASHKENT_ONLY = 56
 
 
 error_messages = {
@@ -120,6 +123,9 @@ error_messages = {
     52: {"result": "The assistant did not answer in time, try again", "http_status": status.HTTP_504_GATEWAY_TIMEOUT},
     53: {"result": "The account type can be changed at most 3 times in 24 hours",
          "http_status": status.HTTP_429_TOO_MANY_REQUESTS},
+    54: {"result": "The order is below the minimum sum of the promocode", "http_status": status.HTTP_400_BAD_REQUEST},
+    55: {"result": "The promocode is for the first order only", "http_status": status.HTTP_400_BAD_REQUEST},
+    56: {"result": "The promocode is for delivery within Tashkent only", "http_status": status.HTTP_400_BAD_REQUEST},
 }
 
 

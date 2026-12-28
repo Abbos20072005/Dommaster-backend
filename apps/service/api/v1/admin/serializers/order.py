@@ -60,7 +60,7 @@ class OrderStoreSnapshotSerializer(serializers.Serializer):
 class OrderPromocodeSerializer(RelationSerializer):
     class Meta:
         model = Promocodes
-        fields = ("id", "name", "code", "discount_precent", "discount_price", "expires_at")
+        fields = ("id", "name", "code", "discount_precent", "discount_price", "free_delivery", "expires_at")
 
 
 class OrderProductSerializer(RelationSerializer):
@@ -240,7 +240,9 @@ class OrderSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"payment_status": "Set by Atmos only."})
 
         promocode = attrs.get("promocode")
-        if promocode and promocode.expires_at < date.today():
+        # the panel sends the whole form back: a code already in the order stays after its last day
+        if (promocode and promocode.pk != getattr(self.instance, "promocode_id", None)
+                and promocode.expires_at < date.today()):
             raise serializers.ValidationError({"promocode": "Promocode expired."})
 
         old_status = self.instance.status if self.instance else PENDING
@@ -313,10 +315,9 @@ class OrderSerializer(serializers.ModelSerializer):
         goods_total = total
         promocode = order.promocode
         if promocode:
-            if promocode.discount_price and not promocode.discount_precent:
-                total -= promocode.discount_price
-            elif promocode.discount_precent and not promocode.discount_price:
-                total *= 1 - promocode.discount_precent / 100
+            total = promocode.goods_after(total)
+            if promocode.free_delivery:
+                order.delivery_price = 0
         order.promocode_discount = money(goods_total) - money(max(total, 0.0))
         delivery_cost = float(order.delivery_price or 0) if order.delivery_type == DELIVERY else 0.0
         order.total_price = max(total, 0.0) + delivery_cost

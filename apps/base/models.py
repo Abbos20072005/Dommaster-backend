@@ -486,12 +486,34 @@ class Video(BaseModel):
 
 
 class Promocodes(BaseModel):
-    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, verbose_name="Клиент")
+    """Conditions are checked by `apps/base/promocodes.py`."""
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, blank=True, null=True, verbose_name="Клиент",
+                                 help_text="Пусто = промокод для всех клиентов")
     name = models.CharField(max_length=150, verbose_name="Название")
     code = models.CharField(max_length=15, unique=True, verbose_name="Код")
     discount_precent = models.IntegerField(blank=True, null=True, verbose_name="Процент скидки")
     discount_price = models.FloatField(blank=True, null=True, verbose_name="Сумма скидки")
-    expires_at = models.DateField(verbose_name="Истекает в")
+    free_delivery = models.BooleanField(default=False, verbose_name="Бесплатная доставка")
+    min_order_sum = models.DecimalField(max_digits=14, decimal_places=2, blank=True, null=True,
+                                        verbose_name="Минимальная сумма товаров", help_text="Пусто = без минимума")
+    first_order_only = models.BooleanField(default=False, verbose_name="Только на первый заказ")
+    tashkent_only = models.BooleanField(default=False, verbose_name="Только доставка по Ташкенту")
+    expires_at = models.DateField(verbose_name="Истекает в", help_text="Последний день действия")
+
+    def goods_after(self, goods_sum):
+        """What the goods cost with the code: a percent or a fixed sum off, never below 0. A code with neither
+        of them (free delivery) or with both leaves the sum as it is."""
+        if self.discount_price and not self.discount_precent:
+            return max(goods_sum - self.discount_price, 0)
+        if self.discount_precent and not self.discount_price:
+            return max(goods_sum * (1 - self.discount_precent / 100), 0)
+        return goods_sum
+
+    def clean(self):
+        if self.discount_price and self.discount_precent:
+            raise ValidationError("Укажите либо процент, либо сумму скидки")
+        if not (self.discount_price or self.discount_precent or self.free_delivery):
+            raise ValidationError("Укажите процент, сумму скидки или бесплатную доставку")
 
     def __str__(self):
         return self.name

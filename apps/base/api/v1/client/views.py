@@ -16,11 +16,12 @@ from .serializers import BannerSerializer, MessageSerializer, MessageCreateSeria
     DeleteButtonSerializer, BaseInformationSerializer, MarketBranchSerializer, NotificationSerializer, \
     NotificationListParamsSerializer, NotificationUnreadCountSerializer, StoreSerializer, \
     FaqCategorySerializer, FaqQuerySerializer, ChatReadRequestSerializer, ChatReadResultSerializer, ChatUnreadCountSerializer, \
-    AppVersionQuerySerializer, AppVersionSerializer
+    AppVersionQuerySerializer, AppVersionSerializer, PromocodeCheckResponseSerializer
 from apps.base import chat as chat_state
 from apps.base.models import Banner, Chat, AboutUs, Messages, Promocodes, News, Articles, Reviews, Video, DeleteButton, \
     BaseInformation, MarketBranch, Notification, NotificationRead, FaqItem, AppVersion
-from apps.base import faq
+from apps.base import faq, promocodes
+from apps.authorization.models import CustomerAddresses
 from apps.base.stores import pickup_stores
 from apps.service.attributes import request_language
 from apps.base.paginations.get_notifications import get_notifications_paginator
@@ -30,7 +31,6 @@ from apps.service import seo_redirects
 from apps.service.models import Cart
 from apps.base.telegram import send_chat_message_to_telegram
 from drf_spectacular.types import OpenApiTypes
-from datetime import date
 import secrets
 from django.core.cache import cache
 
@@ -200,9 +200,12 @@ class PromocodeViewSet(ViewSet):
 
     @extend_schema(
         summary="Promocode checker",
-        description="Promocode checker",
+        description="The customer's own code or a common one, the letter case doesn't matter. The conditions are the "
+                    "ones of `POST order/`: 400 with `error_code` 19 expired, 54 below the minimum sum, 55 not the "
+                    "first order, 56 the address is not in Tashkent (`detail` = a text in the request language); "
+                    "404 = no such code. Without any address 56 is not checked here.",
         request=PromocodeRequestSerializer(),
-        responses={200: OpenApiResponse(description="Promocode info")},
+        responses={200: PromocodeCheckResponseSerializer()},
         tags=["Order"]
     )
     def promocode_checker(self, request):
@@ -215,23 +218,23 @@ class PromocodeViewSet(ViewSet):
         if not serializer.is_valid():
             raise CustomApiException(error_code=ErrorCodes.VALIDATION_FAILED, message=serializer.errors)
 
-        promocode = Promocodes.objects.filter(code=serializer.validated_data.get("promocode").lower(), customer_id=request.user.id).first()
+        promocode = promocodes.find(serializer.validated_data.get("promocode"), request.user.id)
         if not promocode:
             raise CustomApiException(error_code=ErrorCodes.NOT_FOUND, message="Promocode does not found")
 
-        if promocode.expires_at < date.today():
-            raise CustomApiException(error_code=ErrorCodes.PROMOCODE_EXPIRED)
+        promocodes.check(promocode, request.user, cart.total_price)
+        addresses = CustomerAddresses.objects.filter(customer_id=request.user.id)
+        address_id = serializer.validated_data.get("address_id")
+        address = addresses.filter(id=address_id).first() if address_id else addresses.filter(is_default=True).first()
+        if address:
+            promocodes.check_address(promocode, address)
 
-        promocode_discount_price = 0
-        if not promocode.discount_precent and promocode.discount_price:
-            promocode_discount_price = cart.total_price - promocode.discount_price
-        elif not promocode.discount_price and promocode.discount_precent:
-            promocode_discount_price = cart.total_price * (1 - (promocode.discount_precent / 100))
-
+        total_price = promocode.goods_after(cart.total_price)
         return Response(
-            data={"result": {"total_price": promocode_discount_price,
-                             "saved_price": cart.total_price - promocode_discount_price,
-                             "discount_precent": promocode.discount_precent,
+            data={"result": {"total_price": total_price,
+                             "saved_price": cart.total_price - total_price,
+                             "discount_precent": promocode.discount_precent or (0 if promocode.free_delivery else None),
+                             "free_delivery": promocode.free_delivery,
                              "promocode": serializer.validated_data.get("promocode")},
                   "ok": True}, status=status.HTTP_200_OK)
 

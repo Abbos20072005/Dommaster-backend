@@ -52,7 +52,7 @@ Muhim qoidalar:
 - **`address_id`** yuborilsa, shu manzil mijozning **default** manzili bo'lib qoladi. Yuborilmasa va default manzil ham bo'lmasa → `404`. **Pickup'da manzil kerak emas** — yuborilsa ham e'tiborga olinmaydi.
 - **Pickup (`delivery_type = 1` + `branch_id`)**: yetkazish narxi `0` (yuborilgan `delivery_price` e'tiborga olinmaydi), to'lov ham faqat onlayn (`4` — do'konda to'lash — pickup'da ham rad etiladi). Do'konning nomi, manzili, telefoni va koordinatasi buyurtmaga shu paytdagi holatida saqlanadi.
 - **`delivery_price`** — `"25000"`, `"25 000"`, `"25000.50"`, `"25,5"` yoki son (`25000`) qabul qilinadi. Bo'sh string (`""`) → validatsiya xatosi; narx yo'q bo'lsa maydonni umuman yubormang. Pickup'da yubormang.
-- **`promocode`** — `promocode/checker/` dan o'tgan kodni **kichik harflarda** yuboring. Kod topilmasa xato qaytmaydi — buyurtma promokodsiz, to'liq narxda yaratiladi.
+- **`promocode`** — katta-kichik harf farqsiz. Kod topilmasa xato qaytmaydi — buyurtma promokodsiz, to'liq narxda yaratiladi. Kod bor, lekin sharti bajarilmagan bo'lsa buyurtma yaratilmaydi (400, `error_code` 19 / 54 / 55 / 56). Bepul yetkazish kodida (`free_delivery`) `delivery_price` 0 saqlanadi — `promocode_free_delivery_changes.md`.
 - **`branch_id`** ni faqat pickup'da yuboring (`delivery_type = 0` da e'tiborga olinmaydi, buyurtmaga yozilmaydi). Faqat do'kon va showroom turidagi filiallar qabul qilinadi — ombor rad etiladi.
 - **`channel`** — faqat `site` / `ios` / `android` (`home/?platform=` dagi qiymatlar). Boshqa qiymat → validatsiya xatosi. Yuborilmasa buyurtma yaratiladi, lekin kanali noma'lum bo'lib qoladi (`is_web: true` bo'lsa — `site`).
 
@@ -152,6 +152,9 @@ Xato formati:
 | Validatsiya xatosi | 400 | 5 | obyekt (pastga qarang) |
 | `address_id` topilmadi / default manzil yo'q | 404 | 4 | Customer location not found |
 | Promokod muddati o'tgan | 400 | 19 | Promocode expired |
+| Promokodning minimal summasidan kam | 400 | 54 | so'rov tilidagi matn |
+| Promokod faqat birinchi buyurtma uchun | 400 | 55 | so'rov tilidagi matn |
+| Promokod faqat Toshkent shahri uchun | 400 | 56 | so'rov tilidagi matn |
 
 Validatsiya (`error_code: 5`) — `detail` maydonlar bo'yicha obyekt:
 

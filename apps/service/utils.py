@@ -191,7 +191,9 @@ def build_order_caption(order_data):
 
     # Promocode & Discount
     if order_data.get("promocode"):
-        header.append(f"🏷 Промокод: <code>{escape(order_data['promocode'])}</code> (Скидка: {_format_price(order_data['saved_price'])} сум)")
+        effect = ("бесплатная доставка" if order_data.get("promocode_free_delivery")
+                  else f"Скидка: {_format_price(order_data['saved_price'])} сум")
+        header.append(f"🏷 Промокод: <code>{escape(order_data['promocode'])}</code> ({effect})")
 
     # Total Price
     header.append(f"💰 Итого к оплате: <b>{_format_price(order_data['total_price'])} сум</b>")
@@ -559,6 +561,7 @@ def build_order_data(order):
         'payment_status': _get_russian_payment_status(order.payment_status),
         'order_status': _get_russian_order_status(order.status),
         'promocode': order.promocode.code if order.promocode else None,
+        'promocode_free_delivery': bool(order.promocode and order.promocode.free_delivery),
         'products_total_price': order.products_total_price,
         'delivery_price': float(order.delivery_price or 0),
         'saved_price': order.saved_price,
