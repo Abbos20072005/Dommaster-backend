@@ -140,3 +140,7 @@ newest order first:
   "goods": "174000.00", "delivery": "15000.00", "total": "189000.00"
 }
 ```
+
+## Estimates (BLD-788)
+
+A project has estimates (plan → bought → used): [estimates.md](estimates.md). Linked items carry `estimate` `{id, name}` / `null`, `orders/<id>/link/` takes an optional `estimate_id`, `projects/<id>/items/` takes `?estimate=none|<id>`.

@@ -2395,7 +2395,8 @@ class OrderViewSet(ViewSet):
                     "(`delivery_type=1` + `branch_id` of `base/stores/`) only while `base/info/` "
                     "`pickup_enabled` is true, else 400. `project_id` (optional) = the customer's active "
                     "project: every item of the order is linked to it; another customer's / archived / unknown "
-                    "project → 400 (`error_code` 5, `detail.project_id`). `promocode`: an unknown code is ignored, "
+                    "project → 400 (`error_code` 5, `detail.project_id`). `estimate_id` (optional) = the project's "
+                    "estimate, the same check (`detail.estimate_id`). `promocode`: an unknown code is ignored, "
                     "a known one whose conditions are not met refuses the order (400, `error_code` 19 / 54 / 55 / "
                     "56, see `base/promocode/checker/`); a free delivery code stores `delivery_price` 0.",
         request=OrderCreateSerializer(),
@@ -2496,7 +2497,8 @@ class OrderViewSet(ViewSet):
             OrderItem.objects.bulk_create(order_items)
             cart_items.delete()
             if serializer.validated_data.get("project_id"):
-                link_items(order.customer, order.id, serializer.validated_data["project_id"])
+                link_items(order.customer, order.id, serializer.validated_data["project_id"],
+                           estimate_id=serializer.validated_data.get("estimate_id"))
 
             payment_type = serializer.validated_data.get("payment_type")
             payment_method = serializer.validated_data.get("payment_method")
@@ -2529,7 +2531,7 @@ class OrderViewSet(ViewSet):
     )
     def order_detail(self, request, pk):
         order = Order.objects.filter(id=pk, customer_id=request.user.id).prefetch_related(
-            Prefetch("order_items", queryset=OrderItem.objects.select_related("product", "project"))
+            Prefetch("order_items", queryset=OrderItem.objects.select_related("product", "project", "estimate"))
         ).first()
         if not order:
             raise CustomApiException(error_code=ErrorCodes.NOT_FOUND)

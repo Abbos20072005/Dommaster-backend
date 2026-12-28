@@ -153,6 +153,9 @@ class OrderItem(BaseModel):
     # PRO project the item is linked to (apps/service/pro.py) + the product's root category at linking time
     project = models.ForeignKey("service.Project", on_delete=models.SET_NULL, blank=True, null=True,
                                 related_name="order_items", verbose_name="Проект")
+    # estimate of that project the item was bought for (apps/service/estimates.py), null = without an estimate
+    estimate = models.ForeignKey("service.Estimate", on_delete=models.SET_NULL, blank=True, null=True,
+                                 related_name="order_items", verbose_name="Смета")
     category_root = models.ForeignKey(ProductCategory, on_delete=models.SET_NULL, blank=True, null=True,
                                       related_name="+", verbose_name="Категория при привязке")
 

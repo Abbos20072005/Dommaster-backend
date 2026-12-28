@@ -57,6 +57,16 @@ class IsAuthenticatedMiddleware(MiddlewareMixin):
             "pro_unlinked_orders",
             "pro_order_link",
             "pro_order_unlink",
+            "pro_project_estimates",
+            "pro_project_estimate_items",
+            "pro_estimate",
+            "pro_estimate_items",
+            "pro_estimate_item",
+            "pro_estimate_item_restore",
+            "pro_estimate_usage_create",
+            "pro_estimate_usages",
+            "pro_estimate_usage",
+            "pro_estimate_to_cart",
         }
 
         match = request.resolver_match

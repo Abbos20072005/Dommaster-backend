@@ -11,7 +11,7 @@ from exceptions.error_exception import CustomApiException
 from exceptions.error_messages import ErrorCodes
 from .pro_serializers import (
     ProjectSerializer, ProjectListQuerySerializer, LinkItemsSerializer, UnlinkItemsSerializer, PeriodSerializer,
-    PeriodPageSerializer, LinkResultSerializer, UnlinkedOrderSerializer, DashboardSerializer,
+    PeriodPageSerializer, LinkResultSerializer, ProjectItemsQuerySerializer, UnlinkedOrderSerializer, DashboardSerializer,
     ProjectSummarySerializer, ProjectItemSerializer,
 )
 
@@ -168,16 +168,20 @@ class ProViewSet(ViewSet):
     @extend_schema(
         summary="PRO project items",
         description="Linked order items of the project with their amounts (as in the summary), newest order "
-                    "first, paginated.",
-        parameters=PERIOD_PARAMETERS + PAGE_PARAMETERS,
+                    "first, paginated. `?estimate=none` = purchases without an estimate, `?estimate=<id>` = of one.",
+        parameters=PERIOD_PARAMETERS + PAGE_PARAMETERS + [
+            OpenApiParameter(name="estimate", location=OpenApiParameter.QUERY, type=OpenApiTypes.STR)],
         responses={200: ProjectItemSerializer(many=True)},
         tags=TAGS,
     )
     def project_items(self, request, pk):
         customer = pro.project_customer(request)
         project = self._project(request, pk, customer)
-        params = validated(PeriodPageSerializer, request.query_params)
+        params = validated(ProjectItemsQuerySerializer, request.query_params)
         expenses = pro.linked_expenses(customer, params.get("from"), params.get("to"), project_id=project.id)
+        if params.get("estimate"):
+            wanted = None if params["estimate"] == "none" else int(params["estimate"])
+            expenses = [expense for expense in expenses if expense.item.estimate_id == wanted]
         return ok(get_pro_paginator(expenses, params["page"], params["page_size"], ProjectItemSerializer,
                                     {"request": request}))
 
@@ -219,7 +223,9 @@ class ProViewSet(ViewSet):
         description="Links every item of the order (no `item_ids`) or the given ones to the active project. "
                     "Items linked to another project → 409 (`error_code` 37, `detail.conflicting_item_ids`), "
                     "nothing changed; send again with `force: true` to move them. Canceled order → 400 (39), "
-                    "archived project → 400 (38), someone else's order / project → 404.",
+                    "archived project → 400 (38), someone else's order / project → 404. `estimate_id` = the "
+                    "project's estimate the items were bought for (null = without an estimate; another project's "
+                    "→ 404, archived → 400 (57)); moving between the estimates of one project needs no `force`.",
         request=LinkItemsSerializer,
         responses={200: LinkResultSerializer},
         tags=TAGS,
@@ -227,7 +233,8 @@ class ProViewSet(ViewSet):
     def order_link(self, request, pk):
         customer = pro.project_customer(request)
         data = validated(LinkItemsSerializer, request.data)
-        order = pro.link_items(customer, pk, data["project_id"], data.get("item_ids"), data["force"])
+        order = pro.link_items(customer, pk, data["project_id"], data.get("item_ids"), data["force"],
+                               data.get("estimate_id", pro.KEEP))
         return ok(LinkResultSerializer(order).data)
 
     @extend_schema(

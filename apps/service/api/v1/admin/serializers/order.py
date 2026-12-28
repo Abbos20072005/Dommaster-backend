@@ -286,16 +286,17 @@ class OrderSerializer(serializers.ModelSerializer):
 
     @classmethod
     def _set_items(cls, order, items):
-        # a product that stays in the order keeps its PRO project link and its IKPU code
-        links = {item.product_id: (item.project_id, item.category_root_id)
+        # a product that stays in the order keeps its PRO project / estimate link and its IKPU code
+        links = {item.product_id: (item.project_id, item.category_root_id, item.estimate_id)
                  for item in order.order_items.filter(project__isnull=False)}
         codes = cls._item_codes(order, items)
         order.order_items.all().delete()
         OrderItem.objects.bulk_create(
             OrderItem(order=order, product=item["product"], quantity=item["quantity"],
                       unit_price=OrderItem.unit_price_of(item["product"]), ikpu_code=codes[item["product"].id],
-                      project_id=links.get(item["product"].id, (None, None))[0],
-                      category_root_id=links.get(item["product"].id, (None, None))[1])
+                      project_id=links.get(item["product"].id, (None, None, None))[0],
+                      category_root_id=links.get(item["product"].id, (None, None, None))[1],
+                      estimate_id=links.get(item["product"].id, (None, None, None))[2])
             for item in items
         )
 

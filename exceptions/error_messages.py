@@ -59,6 +59,8 @@ class ErrorCodes(Enum):
     PROMOCODE_MIN_SUM = 54
     PROMOCODE_FIRST_ORDER_ONLY = 55
     PROMOCODE_TASHKENT_ONLY = 56
+    ESTIMATE_ARCHIVED = 57
+    ESTIMATE_HAS_PURCHASES = 58
 
 
 error_messages = {
@@ -126,6 +128,8 @@ error_messages = {
     54: {"result": "The order is below the minimum sum of the promocode", "http_status": status.HTTP_400_BAD_REQUEST},
     55: {"result": "The promocode is for the first order only", "http_status": status.HTTP_400_BAD_REQUEST},
     56: {"result": "The promocode is for delivery within Tashkent only", "http_status": status.HTTP_400_BAD_REQUEST},
+    57: {"result": "Estimate is archived", "http_status": status.HTTP_400_BAD_REQUEST},
+    58: {"result": "Estimate has linked purchases, archive it instead", "http_status": status.HTTP_409_CONFLICT},
 }
 
 

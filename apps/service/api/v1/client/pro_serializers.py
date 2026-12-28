@@ -36,6 +36,9 @@ class LinkItemsSerializer(serializers.Serializer):
     item_ids = serializers.ListField(child=serializers.IntegerField(), required=False, allow_empty=False,
                                      help_text="Order item ids; not sent = every item of the order")
     force = serializers.BooleanField(default=False, help_text="Move items linked to another project")
+    estimate_id = serializers.IntegerField(required=False, allow_null=True,
+                                           help_text="Estimate of this project; null = without an estimate; not "
+                                                     "sent = items of this project keep theirs")
 
 
 class UnlinkItemsSerializer(serializers.Serializer):
@@ -63,11 +66,16 @@ class LinkedProjectSerializer(serializers.Serializer):
     name = serializers.CharField()
 
 
+class ProjectItemsQuerySerializer(PeriodPageSerializer):
+    estimate = serializers.RegexField(r"^(none|\d+)$", required=False, help_text="Estimate id or `none`")
+
+
 class LinkedItemSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     product_id = serializers.IntegerField()
     quantity = serializers.IntegerField()
     project = LinkedProjectSerializer(allow_null=True)
+    estimate = LinkedProjectSerializer(allow_null=True)
 
 
 class LinkResultSerializer(serializers.ModelSerializer):
@@ -78,7 +86,7 @@ class LinkResultSerializer(serializers.ModelSerializer):
         fields = ("id", "order_items")
 
     def get_order_items(self, order) -> LinkedItemSerializer(many=True):
-        items = order.order_items.select_related("project").order_by("id")
+        items = order.order_items.select_related("project", "estimate").order_by("id")
         return LinkedItemSerializer(items, many=True).data
 
 
@@ -137,6 +145,7 @@ class ProjectItemSerializer(serializers.Serializer):
     order_created_at = serializers.DateTimeField(source="order.created_at")
     product = serializers.SerializerMethodField()
     category = serializers.SerializerMethodField()
+    estimate = LinkedProjectSerializer(source="item.estimate", allow_null=True)
     quantity = serializers.IntegerField(source="item.quantity")
     unit_price = serializers.DecimalField(**MONEY)
     amount = serializers.DecimalField(**MONEY, help_text="unit_price × quantity")

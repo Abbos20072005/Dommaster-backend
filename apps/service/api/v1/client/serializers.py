@@ -8,7 +8,7 @@ from apps.service.models import Product, ProductCategory, ProductItemCategory, P
     Order, OrderItem, Brand, Sale, AddsBrands, Favourites, Cart, CartItem, ProductCharacteristics, Questions, \
     RecentlyViewedProducts, Service, CommentReply, CommentImages, QuestionsReply, \
     ProductVariantGroup, ProductVariantItem, ProductItemCategoryFilterSchema, HomeBlock, FilterPage, ORDER_CHANNEL, \
-    Project
+    Project, Estimate
 from apps.service.models.choices import PAYMENT_ON_DELIVERY
 from apps.service import catalog_export, feed, merchant_feed, product_links
 from apps.service.attributes import display_value, product_attribute_values, request_language
@@ -130,6 +130,20 @@ class OrderCreateSerializer(serializers.Serializer):
                                           help_text="Customer's active project (`pro/projects/?status=active`): "
                                                     "every item of the order is linked to it")
 
+    estimate_id = serializers.IntegerField(required=False, allow_null=True,
+                                           help_text="Estimate of that project the order is bought for; `project_id` "
+                                                     "may be left out then")
+
+    def validate_estimate_id(self, value):
+        if value is None:
+            return None
+        estimate = Estimate.objects.filter(id=value, project__customer_id=self.context["request"].user.id,
+                                           project__status=Project.ACTIVE).exclude(status=Estimate.ARCHIVED).first()
+        if not estimate:
+            raise serializers.ValidationError("Estimate not found or archived")
+        self.context["estimate"] = estimate
+        return estimate.id
+
     def validate_project_id(self, value):
         if value is None:
             return None
@@ -146,6 +160,11 @@ class OrderCreateSerializer(serializers.Serializer):
         return normalized
 
     def validate(self, attrs):
+        if attrs.get("estimate_id"):
+            project_id = self.context["estimate"].project_id
+            if attrs.get("project_id") not in (None, project_id):
+                raise serializers.ValidationError({"estimate_id": "The estimate is of another project"})
+            attrs["project_id"] = project_id
         # a store is a MarketBranch of a pickup type, so pickup has one parameter: branch_id
         if attrs.get("delivery_type", 0) != 1:
             return attrs
@@ -1120,6 +1139,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
     product = ProductSerializer(read_only=True)
     project = serializers.SerializerMethodField(help_text="PRO project the item is linked to; null = not linked "
                                                           "or the customer is not PRO")
+    estimate = serializers.SerializerMethodField(help_text="Estimate of the project; null = without an estimate")
 
     class Meta:
         model = OrderItem
@@ -1128,7 +1148,11 @@ class OrderItemSerializer(serializers.ModelSerializer):
             "quantity",
             "product",
             "project",
+            "estimate",
         )
+
+    def get_estimate(self, obj) -> OrderItemProjectSerializer(allow_null=True):
+        return {"id": obj.estimate.id, "name": obj.estimate.name} if obj.estimate else None
 
     def get_project(self, obj) -> OrderItemProjectSerializer(allow_null=True):
         if obj.project is None:

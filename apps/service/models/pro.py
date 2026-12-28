@@ -40,7 +40,7 @@ class Project(BaseModel):
 
 
 class OrderItemProjectChange(BaseModel):
-    """History of linking order items to projects (link / move / unlink)."""
+    """History of linking order items to projects and their estimates (link / move / unlink)."""
     LINK, MOVE, UNLINK = "link", "move", "unlink"
     ACTION_CHOICES = (
         (LINK, "Привязка"),
@@ -58,6 +58,10 @@ class OrderItemProjectChange(BaseModel):
                                     verbose_name="Был проект")
     new_project = models.ForeignKey(Project, on_delete=models.SET_NULL, blank=True, null=True, related_name="+",
                                     verbose_name="Новый проект")
+    old_estimate = models.ForeignKey("service.Estimate", on_delete=models.SET_NULL, blank=True, null=True,
+                                     related_name="+", verbose_name="Была смета")
+    new_estimate = models.ForeignKey("service.Estimate", on_delete=models.SET_NULL, blank=True, null=True,
+                                     related_name="+", verbose_name="Новая смета")
     customer = models.ForeignKey(Customer, on_delete=models.SET_NULL, blank=True, null=True, related_name="+",
                                  verbose_name="Клиент")
 

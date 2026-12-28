@@ -17,6 +17,7 @@ from .views import (
     SeoRedirectViewSet,
     ProductEventViewSet,
 )
+from .estimate_views import EstimateViewSet
 from .pro_views import ProViewSet
 from .assistant_views import AssistantImageSearchViewSet, AssistantViewSet
 
@@ -278,6 +279,27 @@ urlpatterns = [
     path("pro/orders/unlinked/", ProViewSet.as_view({"get": "unlinked_orders"}), name="pro_unlinked_orders"),
     path("pro/orders/<int:pk>/link/", ProViewSet.as_view({"post": "order_link"}), name="pro_order_link"),
     path("pro/orders/<int:pk>/unlink/", ProViewSet.as_view({"post": "order_unlink"}), name="pro_order_unlink"),
+    # estimates of the projects (apps/service/estimates.py); every name is in auth_blocker.blocked_view_names
+    path("pro/projects/<int:pk>/estimates/",
+         EstimateViewSet.as_view({"get": "estimate_list", "post": "estimate_create"}), name="pro_project_estimates"),
+    path("pro/projects/<int:pk>/estimate-items/",
+         EstimateViewSet.as_view({"post": "project_add_items"}), name="pro_project_estimate_items"),
+    path("pro/estimates/<int:pk>/",
+         EstimateViewSet.as_view({"get": "estimate_detail", "patch": "estimate_update", "delete": "estimate_delete"}), name="pro_estimate"),
+    path("pro/estimates/<int:pk>/items/",
+         EstimateViewSet.as_view({"post": "add_items"}), name="pro_estimate_items"),
+    path("pro/estimates/<int:pk>/items/<int:product_id>/",
+         EstimateViewSet.as_view({"patch": "item_update", "delete": "item_delete"}), name="pro_estimate_item"),
+    path("pro/estimates/<int:pk>/items/<int:product_id>/restore/",
+         EstimateViewSet.as_view({"post": "item_restore"}), name="pro_estimate_item_restore"),
+    path("pro/estimates/<int:pk>/items/<int:product_id>/usages/",
+         EstimateViewSet.as_view({"post": "usage_create"}), name="pro_estimate_usage_create"),
+    path("pro/estimates/<int:pk>/usages/",
+         EstimateViewSet.as_view({"get": "usage_list"}), name="pro_estimate_usages"),
+    path("pro/estimates/usages/<int:pk>/",
+         EstimateViewSet.as_view({"delete": "usage_cancel"}), name="pro_estimate_usage"),
+    path("pro/estimates/<int:pk>/to-cart/",
+         EstimateViewSet.as_view({"post": "to_cart"}), name="pro_estimate_to_cart"),
     # AI assistant (apps/service/assistant/); public, the WebSocket is ws/assistant/ (apps/service/routing.py)
     path("assistant/chat/", AssistantViewSet.as_view({"post": "chat"}), name="assistant_chat"),
     path("assistant/image-search/", AssistantImageSearchViewSet.as_view({"post": "image_search"}),

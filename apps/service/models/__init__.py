@@ -18,6 +18,7 @@ from .funnel import ProductEvent, ProductFunnelDaily
 from .moderation import ProductModeration
 from .seo import DeletedObject, FilterPage, SlugHistory
 from .pro import Project, OrderItemProjectChange
+from .estimate import Estimate, EstimateItem, EstimateUsage
 from .content_import import ContentImport, ContentImportChange
 from .assistant import AssistantConversation, AssistantImageSearch, AssistantMessage
 
@@ -41,6 +42,7 @@ __all__ = [
     "SlugHistory",
     "DeletedObject",
     "Project", "OrderItemProjectChange",
+    "Estimate", "EstimateItem", "EstimateUsage",
     "ContentImport", "ContentImportChange",
     "AssistantConversation", "AssistantImageSearch", "AssistantMessage",
 ]

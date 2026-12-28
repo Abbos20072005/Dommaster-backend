@@ -8,7 +8,7 @@ from .models import Product, ProductCategory, ProductSubCategory, ProductItemCat
     Announcements, ProductItemCategoryFilterSchema, ProductFilterNumericValue, ProductUnit, ProductRemaining, \
     ProductAttribute, ProductAttributeOption, ProductItemCategoryAttribute, ProductAttributeValue, Manager, \
     OrderComment, RelatedProduct, AlternativeProduct, CrossSellProduct, ProductModeration
-from .models import Project, OrderItemProjectChange, ProductCodeChange
+from .models import Estimate, EstimateItem, EstimateUsage, Project, OrderItemProjectChange, ProductCodeChange
 from .models.choices import PUBLISH_STATUS_PUBLISHED
 from .models import AssistantConversation, AssistantImageSearch, AssistantMessage
 from .signals import clear_category_filter_cache
@@ -594,6 +594,27 @@ class ProjectAdmin(ReadOnlyAdmin):
     list_display_links = ("id", "name")
     search_fields = ("name", "customer__full_name", "customer__phone_number")
     list_filter = ("status", "created_at")
+
+
+@admin.register(Estimate)
+class EstimateAdmin(ReadOnlyAdmin):
+    list_display = get_model_fields(Estimate)
+    list_display_links = ("id", "name")
+    search_fields = ("name", "project__name", "project__customer__phone_number")
+    list_filter = ("status", "created_at")
+
+
+@admin.register(EstimateItem)
+class EstimateItemAdmin(ReadOnlyAdmin):
+    list_display = get_model_fields(EstimateItem)
+    search_fields = ("estimate__name", "product__name")
+
+
+@admin.register(EstimateUsage)
+class EstimateUsageAdmin(ReadOnlyAdmin):
+    list_display = get_model_fields(EstimateUsage)
+    search_fields = ("estimate__name", "product__name")
+    list_filter = ("mode", "platform", "created_at")
 
 
 @admin.register(ProductCodeChange)

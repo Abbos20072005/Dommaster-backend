@@ -14,7 +14,7 @@ from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.utils import timezone
 
 from apps.authorization.models import Customer
-from apps.service.models import Order, OrderItem, OrderItemProjectChange, Project
+from apps.service.models import Estimate, Order, OrderItem, OrderItemProjectChange, Project
 from exceptions.error_exception import CustomApiException
 from exceptions.error_messages import ErrorCodes
 
@@ -139,14 +139,29 @@ def _order_items(order, item_ids):
     return [item for item in items if item.id in wanted]
 
 
+KEEP = object()
+
+
+def _target_estimate(project, estimate_id):
+    estimate = project.estimates.filter(id=estimate_id).first()
+    if not estimate:
+        raise CustomApiException(error_code=ErrorCodes.NOT_FOUND, message="Estimate not found")
+    if estimate.status == Estimate.ARCHIVED:
+        raise CustomApiException(error_code=ErrorCodes.ESTIMATE_ARCHIVED)
+    return estimate
+
+
 @transaction.atomic
-def link_items(customer, order_id, project_id, item_ids=None, force=False):
+def link_items(customer, order_id, project_id, item_ids=None, force=False, estimate_id=KEEP):
     """Links the whole order (no `item_ids`) or the given items of it to the project. Items linked to another project
     are a conflict: without `force` nothing changes and 409 lists them, with `force` they are moved.
+    `estimate_id` = the project's estimate they were bought for, None = without one; not sent - an item that is in
+    the project already keeps its own. Moving between the estimates of one project needs no `force`.
     The order row is locked, so concurrent requests on one order run one after another."""
     project = get_project(customer, project_id)
     if project.status != Project.ACTIVE:
         raise CustomApiException(error_code=ErrorCodes.PROJECT_ARCHIVED)
+    estimate = _target_estimate(project, estimate_id) if estimate_id not in (KEEP, None) else None
     order = _lock_order(customer, order_id)
     if order.status == CANCELED:
         raise CustomApiException(error_code=ErrorCodes.ORDER_CANCELED)
@@ -162,16 +177,17 @@ def link_items(customer, order_id, project_id, item_ids=None, force=False):
 
     changed, history = [], []
     for item in items:
-        if item.project_id == project.id:
+        if item.project_id == project.id and (estimate_id is KEEP or item.estimate_id == estimate_id):
             continue
         history.append(OrderItemProjectChange(
             order=order, order_item=item, customer=customer, old_project_id=item.project_id, new_project=project,
             action=OrderItemProjectChange.MOVE if item.project_id else OrderItemProjectChange.LINK,
+            old_estimate_id=item.estimate_id, new_estimate=estimate,
         ))
-        item.project = project
+        item.project, item.estimate = project, estimate
         item.category_root_id = category_root_id(item.product)
         changed.append(item)
-    OrderItem.objects.bulk_update(changed, ["project", "category_root"])
+    OrderItem.objects.bulk_update(changed, ["project", "estimate", "category_root"])
     OrderItemProjectChange.objects.bulk_create(history)
     return order
 
@@ -184,11 +200,12 @@ def unlink_items(customer, order_id, item_ids=None):
         if item.project_id is None:
             continue
         history.append(OrderItemProjectChange(order=order, order_item=item, customer=customer,
-                                              old_project_id=item.project_id, action=OrderItemProjectChange.UNLINK))
-        item.project = None
+                                              old_project_id=item.project_id, old_estimate_id=item.estimate_id,
+                                              action=OrderItemProjectChange.UNLINK))
+        item.project = item.estimate = None
         item.category_root = None
         changed.append(item)
-    OrderItem.objects.bulk_update(changed, ["project", "category_root"])
+    OrderItem.objects.bulk_update(changed, ["project", "estimate", "category_root"])
     OrderItemProjectChange.objects.bulk_create(history)
     return order
 
@@ -286,7 +303,7 @@ def linked_expenses(customer, date_from=None, date_to=None, project_id=None):
     if date_to:
         orders = orders.filter(created_at__date__lte=date_to)
     orders = orders.prefetch_related(Prefetch(
-        "order_items", queryset=OrderItem.objects.select_related("product", "project", "category_root")
+        "order_items", queryset=OrderItem.objects.select_related("product", "project", "estimate", "category_root")
         .prefetch_related("product__product_image").order_by("id"),
     )).order_by("-created_at", "-id")
 

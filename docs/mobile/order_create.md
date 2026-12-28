@@ -43,6 +43,7 @@ POST order/
 | `receiver_phone` | string (≤ 14) | yo'q | qabul qiluvchi telefoni |
 | `is_web` | bool | yo'q | faqat web uchun (to'lovdan keyin saytga qaytarish). Mobile yubormaydi |
 | `project_id` | int | yo'q | mijozning **aktiv** loyihasi (`GET pro/projects/?status=active`). Berilsa — buyurtmaning hamma tovarlari shu loyihaga bog'lanadi. Har qanday mijoz (oddiy ham, PRO ham) yuborishi mumkin |
+| `estimate_id` | int | yo'q | shu loyihaning smetasi (`GET pro/projects/<id>/estimates/`), arxivda bo'lmagan. `project_id` siz ham yuborsa bo'ladi. To'liq: [estimates.md](estimates.md) |
 | `channel` | string | yo'q, lekin **har doim yuboring** | buyurtma qayerdan berilgani: `ios`, `android` (web — `site`). Admin paneldagi savdo tahlili ("Kanallar") shu maydonga tayanadi |
 
 Muhim qoidalar:
@@ -176,6 +177,7 @@ Validatsiya (`error_code: 5`) — `detail` maydonlar bo'yicha obyekt:
 | (eski `branch_id`) filial topilmadi yoki aktiv emas | `{"non_field_errors": ["Market branch not found"]}` |
 | `delivery_price` noto'g'ri yoki bo'sh string | `{"delivery_price": ["Некорректная цена доставки"]}` |
 | `project_id` boshqa mijozniki, arxivda yoki yo'q | `{"project_id": ["Project not found or archived"]}` |
+| `estimate_id` boshqa mijozniki, arxivda, yo'q yoki boshqa loyihaniki | `{"estimate_id": [...]}` |
 | `channel` ro'yxatda yo'q qiymat | `{"channel": ["Значения web нет среди допустимых вариантов."]}` |
 
 > Xatoni aniqlashda xabar matniga emas, `error_code` ga tayaning (`detail` matni o'zgarishi mumkin).
