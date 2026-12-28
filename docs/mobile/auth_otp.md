@@ -62,7 +62,7 @@ Xato (HTTP 400 / 401 / 503):
 | `phone_number` | ha | O'zbek raqami, 12 raqam `998XXXXXXXXX`. `+`, probel, `-`, qavslar ruxsat: `+998 (90) 123-45-67` ham bo'ladi |
 | `role` | yo'q | `user` (default) yoki `prorab`. **Faqat yangi user yaratilganda** qo'llanadi |
 | `device_id` | yo'q | Qurilma ID. Login'dan keyin baribir `PATCH fcm/token/` bilan FCM token yuboring |
-| `platform` | yo'q, lekin yuboring | `site` / `ios` / `android`. Admin panelda "Ro'yxatdan o'tish kanali" (faqat yangi user yaratilganda yoziladi). Boshqa qiymat → 5 |
+| `platform` | yo'q, lekin yuboring | `site` / `ios` / `android`. Admin panelda "Ro'yxatdan o'tish kanali" (yangi user yaratilganda; kanali bo'sh va hali tasdiqlanmagan user kodni qayta so'raganda ham yoziladi). Yuborilmasa `X-Platform` header'i olinadi. Boshqa qiymat → 5 |
 
 Javob `200`:
 ```json

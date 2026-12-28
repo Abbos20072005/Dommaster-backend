@@ -117,6 +117,7 @@ CORS_ALLOW_HEADERS = [
     'content-type',
     'Authorization',
     'x-device-id',
+    'x-platform',  # utils/platform.py; a header missing here = the browser blocks every request that sends it
 ]
 
 WSGI_APPLICATION = 'config.wsgi.application'

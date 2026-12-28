@@ -75,10 +75,14 @@ class AuthViewSet(ViewSet):
         customer = Customer.objects.filter(phone_number=phone, is_deleted=False) \
             .order_by("-verified", "-created_at").first()
         is_new = customer is None
+        # body `platform` first, else the X-Platform header (the app sends only the header)
+        channel = platform_of(platforms.of_request(request, serializer.validated_data.get("platform")))
         if is_new:
-            # body `platform` first, else the X-Platform header (the app sends only the header)
-            channel = platform_of(platforms.of_request(request, serializer.validated_data.get("platform")))
             customer = Customer.objects.create(phone_number=phone, registration_channel=channel)
+        elif channel and not customer.verified and not customer.registration_channel:
+            # asked for a code before without a platform and never confirmed it: still registering
+            customer.registration_channel = channel
+            customer.save(update_fields=["registration_channel"])
 
         otp = create_otp(customer)
         send_otp_sms(phone, otp)

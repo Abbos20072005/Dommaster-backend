@@ -178,6 +178,30 @@ class CustomersAdminTest(TestCase):
         new.refresh_from_db()
         self.assertEqual((new.registration_channel, new.last_login_platform), ("ios", "ios"))
 
+    def test_otp_request_fills_an_empty_channel_until_confirmed(self):
+        def ask(phone, platform):
+            with mock.patch("apps.authorization.api.v1.client.views.EskizOTP.send_otp_service"):
+                response = APIClient().post("/api/v1/auth/auth/phone/", {"phone_number": phone.lstrip("+")},
+                                            format="json", HTTP_X_PLATFORM=platform)
+            self.assertEqual(response.status_code, 200, response.content)
+            return Customer.objects.get(phone_number=phone).registration_channel
+
+        waiting = make_customer("+998951112255")
+        self.assertFalse(waiting.verified)
+        self.assertIsNone(ask(waiting.phone_number, "windows"))
+        self.assertEqual(ask(waiting.phone_number, "site"), "site")
+        self.assertEqual(ask(waiting.phone_number, "ios"), "site")  # the first one stays
+
+        confirmed = make_customer("+998951112266")
+        Customer.objects.filter(id=confirmed.id).update(verified=True)
+        self.assertIsNone(ask(confirmed.phone_number, "ios"))  # a login is not a registration
+
+    def test_browser_may_send_the_platform_header(self):
+        response = APIClient().options("/api/v1/auth/auth/phone/", HTTP_ORIGIN="https://buildex.uz",
+                                       HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+                                       HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type,x-platform")
+        self.assertIn("x-platform", response["access-control-allow-headers"])
+
     def test_backfill_registration_channel(self):
         from django.core.management import call_command
         from apps.authorization.models import CustomerVisit
