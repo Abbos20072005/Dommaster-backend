@@ -6,7 +6,7 @@ from django.db.models import Exists, F, OuterRef, Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
-from apps.authorization.models import Customer, StaffProfile
+from apps.authorization.models import Customer, Profession, StaffProfile
 
 ACTIVE_DAYS = 30
 
@@ -47,6 +47,8 @@ class NullsLastOrderingFilter(OrderingFilter):
 
 class CustomerFilter(django_filters.FilterSet):
     """The list leaves deleted customers out unless `is_deleted` is sent (CustomerViewSet.get_queryset)."""
+    NO_PROFESSION = "none"
+
     role = django_filters.ChoiceFilter(choices=Customer.Role.choices)
     is_active = django_filters.BooleanFilter(method="filter_is_active", label=f"Logged in within {ACTIVE_DAYS} days")
     from_created = django_filters.DateFilter(field_name="created_at", lookup_expr="date__gte")
@@ -56,6 +58,8 @@ class CustomerFilter(django_filters.FilterSet):
         method="filter_registration_channel",
         label="site / ios / android; several: ?registration_channel=ios&registration_channel=android or ios,android")
     segment = django_filters.ChoiceFilter(choices=Customer.Segment.choices)
+    profession = django_filters.CharFilter(
+        method="filter_profession", label="Profession code(s), comma separated; `none` = not chosen")
     tag = django_filters.CharFilter(method="filter_tag", label="Customers with this tag")
     # orders_count / total_purchase / last_order_at / returns_count are annotated in CustomerViewSet.get_queryset
     orders_min = django_filters.NumberFilter(field_name="orders_count", lookup_expr="gte")
@@ -77,6 +81,16 @@ class CustomerFilter(django_filters.FilterSet):
         if unknown:
             raise ValidationError({name: f"Unknown channel: {', '.join(sorted(unknown))}."})
         return queryset.filter(registration_channel__in=values) if values else queryset
+
+    def filter_profession(self, queryset, name, value):
+        codes = {code.strip() for raw in self.data.getlist(name) for code in raw.split(",") if code.strip()}
+        unknown = codes - {self.NO_PROFESSION} - set(Profession.objects.values_list("code", flat=True))
+        if unknown:
+            raise ValidationError({name: f"Unknown profession: {', '.join(sorted(unknown))}."})
+        lookup = Q(profession__code__in=codes)
+        if self.NO_PROFESSION in codes:
+            lookup |= Q(profession__isnull=True)
+        return queryset.filter(lookup) if codes else queryset
 
     def filter_tag(self, queryset, name, value):
         return queryset.filter(tags__contains=[value.strip()])

@@ -8,6 +8,45 @@ import uuid
 from django.utils import timezone
 
 
+class Profession(BaseModel):
+    """Who the customer is ("Siz kimsiz?"): the client shows their categories, products and banners first.
+    A new one is added in the admin panel, only `prorab` means something to the code (= role prorab, PRO)."""
+    PRORAB = 'prorab'
+
+    code = models.SlugField(max_length=40, unique=True, verbose_name="Код")
+    name = models.CharField(max_length=100, verbose_name="Название")
+    icon = models.ImageField(upload_to="professions/", blank=True, null=True, verbose_name="Иконка")
+    position = models.PositiveIntegerField(default=0, verbose_name="Позиция")
+    is_active = models.BooleanField(default=True, verbose_name="Активна")
+    categories = models.ManyToManyField("service.ProductCategory", through="ProfessionCategory", blank=True,
+                                        related_name="professions", verbose_name="Категории")
+
+    def __str__(self):
+        return self.name or self.code
+
+    class Meta:
+        verbose_name = "Профессия"
+        verbose_name_plural = "Профессии"
+        ordering = ("position", "id")
+
+
+class ProfessionCategory(BaseModel):
+    profession = models.ForeignKey(Profession, on_delete=models.CASCADE, related_name="category_links",
+                                   verbose_name="Профессия")
+    category = models.ForeignKey("service.ProductCategory", on_delete=models.CASCADE, related_name="+",
+                                 verbose_name="Категория")
+    position = models.PositiveIntegerField(default=0, verbose_name="Позиция")
+
+    def __str__(self):
+        return f"{self.profession_id}: {self.category_id}"
+
+    class Meta:
+        verbose_name = "Категория профессии"
+        verbose_name_plural = "Категории профессий"
+        ordering = ("position", "id")
+        constraints = [models.UniqueConstraint(fields=["profession", "category"], name="uniq_profession_category")]
+
+
 class Customer(BaseModel):
     class Role(models.TextChoices):
         USER = 'user', 'User'
@@ -28,6 +67,13 @@ class Customer(BaseModel):
     class Language(models.TextChoices):
         UZ = 'uz', 'Узбекский'
         RU = 'ru', 'Русский'
+
+    class ProfessionSource(models.TextChoices):
+        """Where the profession was chosen; admin = PRO given / revoked by staff."""
+        LOGIN = 'login', 'После входа'
+        AFTER_ORDER = 'after_order', 'После заказа'
+        PROFILE = 'profile', 'Профиль'
+        ADMIN = 'admin', 'Админ панель'
 
     MAX_TAGS = 20
     MAX_TAG_LENGTH = 50
@@ -61,6 +107,20 @@ class Customer(BaseModel):
     # tokens issued before this moment are refused (logout from every device, delete)
     tokens_valid_after = models.DateTimeField(blank=True, null=True, verbose_name="Токены действительны после")
 
+    # changed only by `professions.set_profession` / `roles.change_role`: prorab <=> role prorab
+    profession = models.ForeignKey(Profession, on_delete=models.PROTECT, blank=True, null=True,
+                                   related_name="customers", verbose_name="Профессия")
+    profession_source = models.CharField(max_length=20, choices=ProfessionSource.choices, blank=True, null=True,
+                                         verbose_name="Где выбрана профессия")
+    profession_platform = models.CharField(max_length=10, choices=Platform.choices, blank=True, null=True,
+                                           verbose_name="Платформа выбора профессии")
+    profession_set_at = models.DateTimeField(blank=True, null=True, verbose_name="Дата выбора профессии")
+    profession_skips = models.PositiveSmallIntegerField(default=0, verbose_name="Пропусков вопроса о профессии")
+    profession_skipped_at = models.DateTimeField(blank=True, null=True, verbose_name="Последний пропуск")
+    # consent to advertising; without it a push by profession is not sent
+    marketing_consent = models.BooleanField(default=False, verbose_name="Согласие на рекламу")
+    marketing_consent_at = models.DateTimeField(blank=True, null=True, verbose_name="Дата согласия на рекламу")
+
     def __str__(self):
         return self.full_name or self.phone_number
 
@@ -82,7 +142,12 @@ class Customer(BaseModel):
     def soft_delete(self):
         self.is_deleted = True
         self.deleted_at = timezone.now()
-        self.save(update_fields=["is_deleted", "deleted_at", "updated_at"])
+        self.profession = self.profession_source = self.profession_platform = self.profession_set_at = None
+        self.profession_skips, self.profession_skipped_at = 0, None
+        self.save(update_fields=["is_deleted", "deleted_at", "updated_at", "profession", "profession_source",
+                                 "profession_platform", "profession_set_at", "profession_skips",
+                                 "profession_skipped_at"])
+        self.profession_changes.all().delete()
         self.end_sessions()
 
     @property
@@ -135,6 +200,8 @@ class CustomerRoleChange(BaseModel):
     changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,
                                    related_name="customer_role_changes", verbose_name="Изменил")
     reason = models.TextField(blank=True, default="", verbose_name="Причина")
+    # False = came with the customer's first profession: not one of their changes per day
+    counted = models.BooleanField(default=True, verbose_name="Входит в лимит")
 
     def __str__(self):
         return f"{self.customer_id}: {self.old_value} -> {self.new_value}"
@@ -142,6 +209,31 @@ class CustomerRoleChange(BaseModel):
     class Meta:
         verbose_name = "Изменение роли клиента"
         verbose_name_plural = "Изменения ролей клиентов"
+        ordering = ("-created_at", "-id")
+
+
+class CustomerProfessionChange(BaseModel):
+    """One change of `Customer.profession` (null = not chosen); deleted together with the account."""
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="profession_changes",
+                                 verbose_name="Клиент")
+    old_profession = models.ForeignKey(Profession, on_delete=models.PROTECT, blank=True, null=True,
+                                       related_name="+", verbose_name="Было")
+    new_profession = models.ForeignKey(Profession, on_delete=models.PROTECT, blank=True, null=True,
+                                       related_name="+", verbose_name="Стало")
+    # null = `manage.py setup_professions` (a PRO customer from before the professions)
+    source = models.CharField(max_length=20, choices=Customer.ProfessionSource.choices, blank=True, null=True,
+                              verbose_name="Где выбрана")
+    channel = models.CharField(max_length=10, choices=CustomerRoleChange.CHANNEL_CHOICES, blank=True, null=True,
+                               verbose_name="Канал")
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,
+                                   related_name="customer_profession_changes", verbose_name="Изменил")
+
+    def __str__(self):
+        return f"{self.customer_id}: {self.old_profession_id} -> {self.new_profession_id}"
+
+    class Meta:
+        verbose_name = "Изменение профессии клиента"
+        verbose_name_plural = "Изменения профессий клиентов"
         ordering = ("-created_at", "-id")
 
 

@@ -1,10 +1,12 @@
 """Customer role: prorab = PRO. Changed by staff (admin API) or by the customer (client `auth/customer/role/`);
-every change is kept in CustomerRoleChange. Projects work for both roles and are never touched by a change."""
+every change is kept in CustomerRoleChange. Role prorab <=> profession prorab (`professions.py`), a change of one
+moves the other. Projects work for both roles and are never touched by a change."""
 from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
 
+from apps.authorization import professions
 from apps.authorization.activity import record
 from apps.authorization.models import Customer, CustomerActivity, CustomerRoleChange
 
@@ -23,7 +25,7 @@ class RoleLimitError(RoleError):
 
 def self_changes_left(customer_id):
     since = timezone.now() - timedelta(days=1)
-    used = CustomerRoleChange.objects.filter(customer_id=customer_id, created_at__gte=since) \
+    used = CustomerRoleChange.objects.filter(customer_id=customer_id, created_at__gte=since, counted=True) \
         .exclude(channel=ADMIN).count()
     return max(SELF_CHANGES_PER_DAY - used, 0)
 
@@ -43,10 +45,19 @@ def change_role(customer_id, new_role, user=None, reason="", channel=ADMIN):
     if not by_staff and not self_changes_left(customer.pk):
         raise RoleLimitError(f"At most {SELF_CHANGES_PER_DAY} changes in 24 hours.")
 
+    write_role(customer, new_role, user=user, reason=reason, channel=channel)
+    professions.follow_role(customer, user=user, channel=channel)
+    return customer
+
+
+def write_role(customer, new_role, user=None, reason="", channel=ADMIN, counted=True):
+    """The change itself, `customer` is locked by the caller."""
+    old_role = customer.role
+    by_staff = channel == ADMIN
     customer.role = new_role
     customer.save(update_fields=["role", "updated_at"])
     CustomerRoleChange.objects.create(customer=customer, old_value=old_role, new_value=new_role,
-                                      changed_by=user if by_staff else None, reason=reason, channel=channel)
+                                      changed_by=user if by_staff else None, reason=reason, channel=channel,
+                                      counted=counted)
     record(customer, CustomerActivity.Kind.ROLE_CHANGED, channel=channel, actor=user if by_staff else None,
            old_value=old_role, new_value=new_role, reason=reason, by_customer=not by_staff)
-    return customer

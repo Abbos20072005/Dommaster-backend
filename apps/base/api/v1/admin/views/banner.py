@@ -10,7 +10,7 @@ from ..serializers.banner import IMAGE_FIELDS
 
 
 class BannerViewSet(AdminModelViewSet):
-    queryset = Banner.objects.prefetch_related("content_object")
+    queryset = Banner.objects.prefetch_related("content_object", "professions")
     serializer_class = BannerSerializer
     filterset_class = BannerFilter
     search_fields = ("title_ru", "title_uz", "link", "page")

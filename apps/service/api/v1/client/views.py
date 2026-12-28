@@ -70,6 +70,7 @@ from apps.service.models import (
     QuestionsReply,
     ProductCharacteristics,
 )
+from apps.authorization.professions import cache_part, for_profession, linked_first, profession_of
 from apps.service.attributes import attribute_values_prefetch, request_language
 from apps.service.product_filters import apply_attribute_filters, build_available_filters, category_filters
 from apps.service.search import search_products
@@ -250,7 +251,8 @@ class MainPageViewSet(ViewSet):
         tags=["Main"],
     )
     def homepage_data(self, request):
-        cache_key = f"home:main:data:{request_language(request)}"
+        profession = profession_of(request)
+        cache_key = f"home:main:data:{request_language(request)}{cache_part(profession)}"
 
         cached_data = cache.get(cache_key)
         if cached_data:
@@ -258,10 +260,11 @@ class MainPageViewSet(ViewSet):
                 data={"result": cached_data, "ok": True}, status=status.HTTP_200_OK
             )
 
-        banners = list(Banner.objects.filter(Banner.status_q(Banner.ACTIVE), placement=Banner.HOME_BOTTOM))
-        addsbrands_list = list(AddsBrands.objects.filter(is_visible=True).prefetch_related(
-            "products"
-        ))
+        banners = list(for_profession(
+            Banner.objects.filter(Banner.status_q(Banner.ACTIVE), placement=Banner.HOME_BOTTOM),
+            profession, "position", "id"))
+        addsbrands_list = list(for_profession(
+            AddsBrands.objects.filter(is_visible=True), profession, "id").prefetch_related("products"))
 
         # the bottom banners follow the ad blocks as lists: split evenly between the blocks, in order
         # (the first lists take the remainder; fewer banners than blocks = the last blocks go without)
@@ -298,7 +301,9 @@ class HomeViewSet(ViewSet):
     @extend_schema(
         summary="Home page blocks",
         description="Published blocks of the home page, top to bottom. Only the blocks that have something to show "
-                    "on the platform are returned. Products of a product block: `home/blocks/{id}/products/`.",
+                    "on the platform are returned. Products of a product block: `home/blocks/{id}/products/`. "
+                    "With the token of a customer who has chosen a profession: its categories first, the banners and "
+                    "blocks made for it before the common ones; everybody else gets the common order.",
         parameters=[
             OpenApiParameter(name="platform", location=OpenApiParameter.QUERY, type=OpenApiTypes.STR,
                              enum=list(home.PLATFORMS)),
@@ -310,7 +315,8 @@ class HomeViewSet(ViewSet):
         platform = request.query_params.get("platform")
         if platform not in home.PLATFORMS:
             platform = None
-        cache_key = home.layout_cache_key(platform, request_language())
+        profession = profession_of(request)
+        cache_key = home.layout_cache_key(platform, request_language(), profession)
 
         cached_data = cache.get(cache_key)
         if cached_data is not None:
@@ -318,8 +324,8 @@ class HomeViewSet(ViewSet):
 
         rules, blocks = home.published_page(HomePage.load())
         shown = []
-        for block in blocks:
-            block.content = home.block_content(block, rules, platform)
+        for block in home.blocks_for(blocks, profession):
+            block.content = home.block_content(block, rules, platform, profession)
             if block.content is not None:
                 shown.append(block)
         data = HomeLayoutBlockSerializer(shown, many=True, context={"request": request}).data
@@ -590,6 +596,13 @@ class ProductViewSet(ViewSet):
                 description="Is main category",
                 type=OpenApiTypes.BOOL,
             ),
+            OpenApiParameter(
+                name="by_profession",
+                location=OpenApiParameter.QUERY,
+                description="With `is_main=true`: the categories of the signed-in customer's profession first "
+                            "(the home page; leave it out for the catalog menu)",
+                type=OpenApiTypes.BOOL,
+            ),
         ],
         responses={200: ProductCategoryListSerializer(many=True)},
         tags=["Product"],
@@ -600,7 +613,9 @@ class ProductViewSet(ViewSet):
         language = request_language(request)
 
         if is_main == "true" or is_main == "True" or brand_id:
-            cache_key = f"categories:list:brand={brand_id or 'all'}:{language}"
+            by_profession = not brand_id and request.query_params.get("by_profession", "").lower() == "true"
+            profession = profession_of(request) if by_profession else None
+            cache_key = f"categories:list:brand={brand_id or 'all'}:{language}{cache_part(profession)}"
 
             cached_data = cache.get(cache_key)
             if cached_data:
@@ -609,7 +624,8 @@ class ProductViewSet(ViewSet):
                 )
 
             if not brand_id:
-                categories = ProductCategory.objects.filter(is_active=True).order_by("position")
+                categories = linked_first(
+                    ProductCategory.objects.filter(is_active=True).order_by("position"), profession)
                 serializer = ProductCategoryListSerializer(
                     categories, many=True, context={"request": request}
                 )
@@ -1499,9 +1515,8 @@ class AddsBrandsViewSet(ViewSet):
         tags=["AddsBrands"],
     )
     def adds_brands(self, request):
-        adds_brands = AddsBrands.objects.filter(is_visible=True).prefetch_related(
-            "products"
-        )
+        adds_brands = for_profession(
+            AddsBrands.objects.filter(is_visible=True), profession_of(request), "id").prefetch_related("products")
         serializer = AddsBrandsSerializer(
             adds_brands, many=True, context={"request": request}
         )

@@ -18,6 +18,7 @@ from .serializers import BannerSerializer, MessageSerializer, MessageCreateSeria
     FaqCategorySerializer, FaqQuerySerializer, ChatReadRequestSerializer, ChatReadResultSerializer, ChatUnreadCountSerializer, \
     AppVersionQuerySerializer, AppVersionSerializer, PromocodeCheckResponseSerializer
 from apps.base import chat as chat_state
+from apps.authorization.professions import for_profession, profession_of
 from apps.base.models import Banner, Chat, AboutUs, Messages, Promocodes, News, Articles, Reviews, Video, DeleteButton, \
     BaseInformation, MarketBranch, Notification, NotificationRead, FaqItem, AppVersion
 from apps.base import faq, promocodes
@@ -249,7 +250,8 @@ class BannerViewSet(ViewSet):
         description="Banners shown right now (visible, started, not expired), ordered by position. "
                     "`placement`: `home_top` = slider at the top of the home page (default; the old names "
                     "`site_home` / `app_home` mean the same), `home_bottom` = bottom of the home page, "
-                    "`catalog` = category page.",
+                    "`catalog` = category page. A banner made for some professions comes only to signed-in "
+                    "customers of them, before the common ones.",
         parameters=[
             OpenApiParameter(name="placement", location=OpenApiParameter.QUERY, type=OpenApiTypes.STR,
                              enum=[value for value, _ in Banner.PLACEMENT_CHOICES]),
@@ -272,6 +274,7 @@ class BannerViewSet(ViewSet):
         platform = BANNER_PLATFORMS.get(request.query_params.get("platform"))
         if platform:
             banner = banner.filter(**{platform: True})
+        banner = for_profession(banner, profession_of(request), "position", "id")
         serializer = BannerSerializer(banner, many=True, context={"request": request}).data
         # cache.set(cache_key, serializer, timeout=1000)
         return Response(data={"result": serializer, "ok": True}, status=status.HTTP_200_OK)

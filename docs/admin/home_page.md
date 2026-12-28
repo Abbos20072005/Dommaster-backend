@@ -165,3 +165,7 @@ Nashr qilingan versiya mijozga `GET /api/v1/home/?platform=site|ios|android` orq
 - `hide_stale_price` — mahsulotda "1C narxi qachon yangilangan" degan vaqt saqlanmaydi, shuning uchun filtrlash imkoni yo'q.
 - "Oldindan ko'rish" / "Jonli ko'rinish" uchun alohida endpoint yo'q — bloklar tarkibi mavjud endpointlardan olinadi (`banners/?placement=`, `products/?badge=`, ...).
 - Boshlang'ich holat: migratsiya hozirgi bosh sahifani (8 ta blok) yaratadi va uni nashr qilingan versiya qilib qo'yadi — birinchi "Nashr qilish" gacha `published_at = null`, `has_changes = false`.
+
+## Kasblar (`professions`)
+
+Qaysi kasblar uchun: `[{"id": 3}]`, `[]` = hammaga (default). To'liq: [professions.md](professions.md).

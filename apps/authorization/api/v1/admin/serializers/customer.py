@@ -3,6 +3,12 @@ from rest_framework import serializers
 from apps.authorization.activity import activity_text, mask_phone
 from apps.authorization.models import Customer, CustomerActivity, CustomerAddresses, CustomerNote, \
     CustomerRoleChange
+from .profession import ProfessionShortSerializer
+
+
+# written by the customer (client API) and by `setup_professions`
+PROFESSION_FIELDS = ("profession_source", "profession_platform", "profession_set_at", "profession_skips",
+                     "profession_skipped_at", "marketing_consent", "marketing_consent_at")
 
 
 class CustomerAddressSerializer(serializers.ModelSerializer):
@@ -20,6 +26,7 @@ class CustomerSerializer(serializers.ModelSerializer):
     last_order_at = serializers.DateTimeField(read_only=True, default=None, allow_null=True)
     returns_count = serializers.IntegerField(read_only=True, default=0, help_text="Canceled orders")
     active_devices = serializers.IntegerField(read_only=True, default=0, help_text="Devices with a push token")
+    profession = ProfessionShortSerializer(read_only=True, allow_null=True)
     tags = serializers.ListField(child=serializers.CharField(max_length=Customer.MAX_TAG_LENGTH), required=False,
                                  max_length=Customer.MAX_TAGS)
 
@@ -27,11 +34,11 @@ class CustomerSerializer(serializers.ModelSerializer):
         model = Customer
         fields = ("id", "full_name", "phone_number", "email", "role", "verified", "is_blocked",
                   "avatar", "last_login", "last_login_platform", "registration_channel", "language", "segment",
-                  "tags", "is_deleted", "deleted_at", "orders_count", "total_purchase", "last_order_at",
+                  "tags", "profession", *PROFESSION_FIELDS, "is_deleted", "deleted_at", "orders_count", "total_purchase", "last_order_at",
                   "returns_count", "active_devices", "created_at", "updated_at")
         # role (prorab = PRO) is changed only by the role/ action, so that every change is in the history
         read_only_fields = ("role", "avatar", "last_login", "last_login_platform", "registration_channel",
-                            "is_deleted", "deleted_at", "created_at", "updated_at")
+                            *PROFESSION_FIELDS, "is_deleted", "deleted_at", "created_at", "updated_at")
 
     def validate_phone_number(self, value):
         qs = Customer.objects.filter(phone_number=value, is_deleted=False)

@@ -1,7 +1,7 @@
 from typing import Optional
 from django.db.models import Max
 from rest_framework import serializers
-from apps.authorization.api.v1.admin.serializers import StaffShortSerializer
+from apps.authorization.api.v1.admin.serializers import ProfessionTargetMixin, StaffShortSerializer
 from apps.base.models import Banner
 from apps.service import home
 from apps.service.models import HomeBlock, HomePage, Sale
@@ -54,7 +54,7 @@ class HomeBlockStatusField(serializers.ChoiceField):
         return home.block_status(block, self.context["home_page"], self.parent.get_items_count(block))
 
 
-class HomeBlockSerializer(serializers.ModelSerializer):
+class HomeBlockSerializer(ProfessionTargetMixin, serializers.ModelSerializer):
     banner = HomeBlockBannerSerializer(required=False, allow_null=True)
     badge = ProductBadgeShortSerializer(required=False, allow_null=True)
     sale = HomeBlockSaleSerializer(required=False, allow_null=True, help_text="sale_products: null = the main sale")
@@ -68,8 +68,8 @@ class HomeBlockSerializer(serializers.ModelSerializer):
     class Meta:
         model = HomeBlock
         fields = ("id", "type", "title", "title_uz", "title_ru", "position", "is_visible", "show_on_site",
-                  "show_in_app", "banner_placement", "banner", "badge", "sale", "days", "pages", "items_count",
-                  "items_total", "status", "created_at", "updated_at")
+                  "show_in_app", "banner_placement", "banner", "badge", "sale", "days", "pages", "professions",
+                  "items_count", "items_total", "status", "created_at", "updated_at")
         read_only_fields = ("title", "created_at", "updated_at")
         extra_kwargs = {
             # ru is the default (fallback) language

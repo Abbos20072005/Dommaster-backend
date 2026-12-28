@@ -1,8 +1,10 @@
-from apps.authorization.models import Customer, CustomerAddresses, FcmToken
+from apps.authorization.models import Customer, CustomerAddresses, FcmToken, Profession
+from apps.authorization import professions
 from rest_framework import serializers
 from django.core.exceptions import ValidationError as DjangoValidationError
 from apps.authorization.utils import validate_number, normalize_uz_phone
 from django.contrib.auth.hashers import make_password
+from django.utils import timezone
 
 class FCMTokenDeleteSerializer(serializers.Serializer):
     device_id = serializers.CharField(max_length=300, required=True)
@@ -103,6 +105,41 @@ class CustomerSerializer(serializers.ModelSerializer):
         )
         # role prorab = PRO: changed by `auth/customer/role/` (kept in the history), a profile update can't set it
         read_only_fields = ("role",)
+
+
+class ProfessionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Profession
+        fields = ("code", "name", "icon")
+
+
+class ProfileSerializer(CustomerSerializer):
+    """The signed-in customer's own profile; `CustomerSerializer` alone also goes out with public reviews."""
+    profession = ProfessionSerializer(read_only=True, allow_null=True)
+    ask_profession = serializers.SerializerMethodField(help_text='true = show the "Siz kimsiz?" question now')
+    marketing_consent = serializers.BooleanField(required=False, help_text="Consent to advertising pushes")
+
+    class Meta(CustomerSerializer.Meta):
+        fields = CustomerSerializer.Meta.fields + ("profession", "ask_profession", "marketing_consent")
+
+    def get_ask_profession(self, obj) -> bool:
+        return professions.ask_profession(obj)
+
+    def update(self, instance, validated_data):
+        consent = validated_data.get("marketing_consent")
+        if consent is not None and consent != instance.marketing_consent:
+            instance.marketing_consent_at = timezone.now() if consent else None
+        return super().update(instance, validated_data)
+
+
+class ProfessionChooseSerializer(serializers.Serializer):
+    SOURCES = [c for c in Customer.ProfessionSource.choices if c[0] != Customer.ProfessionSource.ADMIN]
+
+    profession = serializers.SlugRelatedField(slug_field="code", queryset=professions.active_professions(),
+                                              help_text="`code` from `auth/professions/`")
+    source = serializers.ChoiceField(choices=SOURCES, help_text="login / after_order / profile")
+    platform = serializers.CharField(required=False, allow_blank=True,
+                                     help_text="site / ios / android; without it the `X-Platform` header")
 
 
 class RoleSwitchSerializer(serializers.Serializer):

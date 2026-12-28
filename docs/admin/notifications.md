@@ -59,6 +59,7 @@ Swagger: `/swagger/admin/` → **notifications**.
 | `page` | `link_type=page` uchun ichki yo'l, `/` bilan boshlanadi (`/pro`) |
 | `deeplink` | `link_type` berilsa — backend o'zi yasaydi (yuborilgani e'tiborga olinmaydi); `link_type` bo'sh bo'lsa — erkin matn, 255 belgigacha |
 | `segment` | auditoriya: `all` (default), `pro`, `tashkent`, `buyers_30d`, `abandoned_cart`. Quyida — **Auditoriya** |
+| `profession` | `{"id": 3}`, faqat `segment=profession` da va u yerda majburiy: kasb bo'yicha, faqat reklamaga rozi mijozlar. To'liq: [professions.md](professions.md) |
 | `platform` | `all` (default, iOS va Android), `ios`, `android` |
 | `publish_at` | mijozlarga qachondan ko'rinadi va push qachon ketadi; yuborilmasa — hozir. Kelajakdagi vaqt = rejalashtirilgan. Toshkent vaqti (UTC+5) |
 | `quiet_hours` | default `false`; `true` — 22:00–09:00 oralig'iga tushgan `publish_at` eng yaqin 09:00 ga ko'chiriladi |

@@ -12,12 +12,13 @@ from rest_framework.response import Response
 from apps.authorization.activity import record_admin
 from apps.authorization.roles import RoleError, change_role
 from apps.service.models.choices import ORDER_COMPLETED, ORDER_CANCELED
-from apps.authorization.models import Customer, CustomerActivity, CustomerNote, CustomerRoleChange, FcmToken
+from apps.authorization.models import Customer, CustomerActivity, CustomerNote, CustomerProfessionChange, \
+    CustomerRoleChange, FcmToken
 from utils.admin_views import AdminModelViewSet
 from ..filters import CustomerFilter, CustomerSearchFilter, NullsLastOrderingFilter, active_since
 from ..serializers import CustomerSerializer, CustomerDetailSerializer, CustomerStatsSerializer, \
     RoleChangeSerializer, RoleHistorySerializer, RevealPhoneSerializer, CustomerNoteSerializer, \
-    CustomerActivitySerializer
+    CustomerActivitySerializer, ProfessionHistorySerializer
 
 ORDERED_DAYS = 30
 Kind = CustomerActivity.Kind
@@ -36,7 +37,7 @@ class CustomerViewSet(AdminModelViewSet):
     def get_queryset(self):
         devices = FcmToken.objects.filter(customer=OuterRef("pk")).order_by().values("customer") \
             .annotate(n=Count("device_id", distinct=True)).values("n")
-        qs = Customer.objects.annotate(
+        qs = Customer.objects.select_related("profession").annotate(
             # only completed orders count as purchases
             orders_count=Count("order", filter=Q(order__status=ORDER_COMPLETED)),
             total_purchase=Coalesce(Sum("order__total_price", filter=Q(order__status=ORDER_COMPLETED)), 0.0),
@@ -58,6 +59,7 @@ class CustomerViewSet(AdminModelViewSet):
             "stats": CustomerStatsSerializer,
             "role": RoleChangeSerializer,
             "role_history": RoleHistorySerializer,
+            "profession_history": ProfessionHistorySerializer,
             "reveal_phone": RevealPhoneSerializer,
             "notes": CustomerNoteSerializer,
             "activity": CustomerActivitySerializer,
@@ -119,6 +121,14 @@ class CustomerViewSet(AdminModelViewSet):
         customer = self.get_object()
         changes = CustomerRoleChange.objects.filter(customer=customer).select_related(
             "changed_by__staff_profile")
+        page = self.paginate_queryset(changes)
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
+
+    @action(detail=True, methods=["get"], url_path="profession-history", filter_backends=[])
+    def profession_history(self, request, pk=None):
+        customer = self.get_object()
+        changes = CustomerProfessionChange.objects.filter(customer=customer).select_related(
+            "old_profession", "new_profession", "changed_by__staff_profile")
         page = self.paginate_queryset(changes)
         return self.get_paginated_response(self.get_serializer(page, many=True).data)
 

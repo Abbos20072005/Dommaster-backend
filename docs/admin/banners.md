@@ -193,3 +193,7 @@ Adminga tushuntirish uchun (qaysi joylashuv qayerda ko'rinadi):
 | "Bosh sahifa" → `slider` blok | **o'zgarmagan** — `banner_placement` qiymatlari avvalgidek (`site_home`, `app_home`, `home_bottom`, `catalog`); `site_home` va `app_home` ikkalasi ham `home_top` bannerlarini ko'rsatadi |
 
 Mavjud bannerlar avtomatik `home_top` ga o'tkazilgan; ikkala ro'yxat `position` bo'yicha qo'shilib, 1 dan qayta raqamlangan (tartibni admin drag & drop bilan to'g'rilashi mumkin). Kanallar o'zgarmagan: masalan, faqat ilova uchun kiritilgan banner saytda ham chiqmasligi uchun unda `show_on_site=false` bo'lishi kerak — eski `app_home` bannerlarini bir ko'zdan kechirish kerak.
+
+## Kasblar (`professions`)
+
+Qaysi kasblar uchun: `[{"id": 3}]`, `[]` = hammaga (default). To'liq: [professions.md](professions.md).

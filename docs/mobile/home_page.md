@@ -134,3 +134,7 @@ Order: `bestsellers` — by units sold, `new_products` — newest first, `badge_
 - The old endpoints (`main/`, `most/sold/`, `sales/main/`, `brands/`, ...) keep working unchanged, old app
   versions are not affected.
 - Until brands are marked "on the home page" in the admin panel, the `brands` block is not returned.
+
+## Kasb
+
+Token bilan so'ralsa mijoz kasbiga atalganlari birinchi chiqadi, mehmonga faqat umumiylari. To'liq: [professions.md](professions.md).

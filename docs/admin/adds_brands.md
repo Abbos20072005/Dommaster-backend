@@ -151,3 +151,7 @@ Oddiy DRF formati — maydon nomi bo'yicha:
 - Bosh sahifa ~17 daqiqa keshlanadi — o'zgarish u yerda darhol ko'rinmasligi mumkin (`adds/brands/` da darhol ko'rinadi).
 - Bloklar tartibini boshqarish (`position`) hozircha yo'q.
 - `description` ichiga rasm yuklash endpointi admin API'da yo'q — rasm tashqi havola (`<img src="https://...">`) bo'lishi kerak.
+
+## Kasblar (`professions`)
+
+Qaysi kasblar uchun: `[{"id": 3}]`, `[]` = hammaga (default). To'liq: [professions.md](professions.md).

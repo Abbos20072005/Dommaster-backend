@@ -139,3 +139,7 @@ Yangi versiyada qilish kerak:
 - Kategoriya bannerlari **aniq bir kategoriyaga bog'lanmagan**: hamma kategoriya sahifalari uchun bitta ro'yxat. `content_type_info` — bosilganda qayerga olib borishi, qaysi sahifada ko'rinishi emas.
 - Yangi bosh sahifa (`GET home/`, `docs/mobile/home_page.md`) ishlatilsa, bannerlar `slider` / `banner` bloklari ichida keladi — obyekt shakli shu hujjatdagi bilan bir xil.
 - Rasm manzillari to'liq (`https://...`), o'lchami serverda o'zgartirilmaydi.
+
+## Kasb
+
+Token bilan so'ralsa mijoz kasbiga atalganlari birinchi chiqadi, mehmonga faqat umumiylari. To'liq: [professions.md](professions.md).

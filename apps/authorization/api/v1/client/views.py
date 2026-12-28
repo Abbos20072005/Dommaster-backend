@@ -7,6 +7,7 @@ from utils.send_notification import send_notification
 from apps.authorization.models import Customer, OTP, FcmToken, CustomerAddresses, PasswordResetToken, \
     CustomerActivity
 from apps.authorization.activity import platform_of, record as record_activity
+from apps.authorization import professions
 from apps.authorization.roles import SELF_CHANGES_PER_DAY, RoleError, RoleLimitError, change_role
 from utils import platform as platforms
 from rest_framework.response import Response
@@ -21,7 +22,7 @@ from .serializers import CustomerSerializer, LoginSerializer, RegisterSerializer
     OTPResendSerializer, ChangePasswordSerializer, ForgotPasswordSerializer, CustomerAddressesSerializer, \
     CustomerAddressesUpdateSerializer, CustomerAddressesCreateSerializer, ResetPasswordSerializer, FCMTokenSerializer, \
     FCMTokenRequestSerializer, FCMTokenDeleteSerializer, TokenRefreshSerializer, PhoneAuthSerializer, \
-    TelegramOTPSerializer, RoleSwitchSerializer
+    TelegramOTPSerializer, RoleSwitchSerializer, ProfileSerializer, ProfessionSerializer, ProfessionChooseSerializer
 from django.utils import timezone
 from apps.integration.eskiz import EskizOTP
 from utils.send_notification import send_notification_to_customer
@@ -242,7 +243,7 @@ class AuthViewSet(ViewSet):
     @extend_schema(
         summary="Auth me",
         description="Auth me",
-        responses={200: CustomerSerializer()},
+        responses={200: ProfileSerializer()},
         tags=["Auth"]
     )
     def auth_me(self, request):
@@ -250,7 +251,7 @@ class AuthViewSet(ViewSet):
         if not customer:
             raise CustomApiException(error_code=ErrorCodes.NOT_FOUND)
 
-        serializer = CustomerSerializer(customer, context={'request': request})
+        serializer = ProfileSerializer(customer, context={'request': request})
         return Response(data={'result': serializer.data, 'ok': True}, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -259,8 +260,8 @@ class AuthViewSet(ViewSet):
                     "multipart/form-data with the `avatar` file (jpg/jpeg, png, webp, max 5 MB); "
                     "to remove it send `avatar: null` (JSON) or an empty `avatar` (multipart). "
                     "The old image file is deleted from storage.",
-        request={"application/json": CustomerSerializer, "multipart/form-data": CustomerSerializer},
-        responses={202: CustomerSerializer()},
+        request={"application/json": ProfileSerializer, "multipart/form-data": ProfileSerializer},
+        responses={202: ProfileSerializer()},
         tags=["Auth"]
     )
     def update_customer_info(self, request):
@@ -269,7 +270,7 @@ class AuthViewSet(ViewSet):
         if not customer:
             raise CustomApiException(error_code=ErrorCodes.FORBIDDEN)
 
-        serializer = CustomerSerializer(customer, data=data, partial=True, context={"request": request})
+        serializer = ProfileSerializer(customer, data=data, partial=True, context={"request": request})
         if not serializer.is_valid():
             raise CustomApiException(error_code=ErrorCodes.VALIDATION_FAILED, message=serializer.errors)
 
@@ -281,9 +282,9 @@ class AuthViewSet(ViewSet):
         description="`role` user (oddiy) / prorab (PRO) of the signed-in customer; written to the history the admin "
                     "panel shows. The same role → 400 (`error_code` 5), more than "
                     f"{SELF_CHANGES_PER_DAY} changes in 24 hours → 429 (`error_code` 53). Projects work for both "
-                    "roles and stay as they are.",
+                    "roles and stay as they are. The profession follows: PRO on → `prorab`, PRO off → no profession.",
         request=RoleSwitchSerializer,
-        responses={200: CustomerSerializer()},
+        responses={200: ProfileSerializer()},
         tags=["Auth"]
     )
     def change_own_role(self, request):
@@ -301,8 +302,68 @@ class AuthViewSet(ViewSet):
             raise CustomApiException(error_code=ErrorCodes.ROLE_CHANGE_LIMIT)
         except RoleError as e:
             raise CustomApiException(error_code=ErrorCodes.VALIDATION_FAILED, message={"role": [str(e)]})
-        return Response(data={"result": CustomerSerializer(customer, context={"request": request}).data, "ok": True},
+        return self.profile_response(customer, request)
+
+    @staticmethod
+    def profile_response(customer, request):
+        return Response(data={"result": ProfileSerializer(customer, context={"request": request}).data, "ok": True},
                         status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="Professions",
+        description="The answers of \"Siz kimsiz?\" in their order, only active ones; `name` in the request language.",
+        responses={200: ProfessionSerializer(many=True)},
+        tags=["Auth"]
+    )
+    def profession_list(self, request):
+        serializer = ProfessionSerializer(professions.active_professions(), many=True, context={"request": request})
+        return Response(data={"result": serializer.data, "ok": True}, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="Choose / change own profession",
+        description="`prorab` turns PRO on (`role` = prorab), any other profession turns it off. The change of the "
+                    "first answer is free; a later one that turns PRO on / off is one of the "
+                    f"{SELF_CHANGES_PER_DAY} account type changes in 24 hours → 429 (`error_code` 53). "
+                    "The same profession again changes nothing.",
+        request=ProfessionChooseSerializer,
+        responses={200: ProfileSerializer()},
+        tags=["Auth"]
+    )
+    def choose_profession(self, request):
+        serializer = ProfessionChooseSerializer(data=request.data)
+        if not serializer.is_valid():
+            raise CustomApiException(error_code=ErrorCodes.VALIDATION_FAILED, message=serializer.errors)
+        data = serializer.validated_data
+        return self.save_profession(request, data["profession"], data["source"], data.get("platform"))
+
+    @extend_schema(
+        summary="Remove own profession",
+        description="Removing `prorab` turns PRO off (the same daily limit as above). The question is not asked again.",
+        request=None,
+        responses={200: ProfileSerializer()},
+        tags=["Auth"]
+    )
+    def remove_profession(self, request):
+        return self.save_profession(request, None, Customer.ProfessionSource.PROFILE)
+
+    def save_profession(self, request, profession, source, platform=""):
+        channel = platforms.of_request(request, platform) or None
+        try:
+            customer = professions.set_profession(request.user.id, profession, source, channel)
+        except RoleLimitError:
+            raise CustomApiException(error_code=ErrorCodes.ROLE_CHANGE_LIMIT)
+        return self.profile_response(customer, request)
+
+    @extend_schema(
+        summary="Skip the profession question",
+        description="\"O'tkazib yuborish\": counted only while `ask_profession` is true, so a repeated request changes "
+                    "nothing. After the 1st skip the question comes back after the next order, after the 2nd never.",
+        request=None,
+        responses={200: ProfileSerializer()},
+        tags=["Auth"]
+    )
+    def skip_profession(self, request):
+        return self.profile_response(professions.skip(request.user.id), request)
 
     @extend_schema(
         summary="Change password",

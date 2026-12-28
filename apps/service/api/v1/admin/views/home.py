@@ -10,7 +10,7 @@ from ..serializers import HomeBlockSerializer, HomeBlockReorderSerializer, HomeP
 
 class HomeBlockViewSet(AdminModelViewSet):
     """Blocks of the home page (the draft; customers get what `home-page/publish/` stored)."""
-    queryset = HomeBlock.objects.select_related("banner", "badge", "sale")
+    queryset = HomeBlock.objects.select_related("banner", "badge", "sale").prefetch_related("professions")
     serializer_class = HomeBlockSerializer
     filterset_class = HomeBlockFilter
     search_fields = ("title_ru", "title_uz")

@@ -3,6 +3,8 @@ from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
+from apps.authorization.models import Profession
+from apps.authorization.professions import cache_part, for_profession, linked_first
 from apps.base.models import Articles, Banner, Video
 from apps.service.models.choices import ORDER_CANCELED
 from apps.service.models import AddsBrands, Brand, HomeBlock, HomePage, OrderItem, Product, ProductBadge, \
@@ -24,8 +26,8 @@ LANGUAGES = ("uz", "ru")
 LAYOUT_CACHE_TIMEOUT = 300
 
 
-def layout_cache_key(platform, language):
-    return f"home:blocks:{platform or 'all'}:{language}"
+def layout_cache_key(platform, language, profession=None):
+    return f"home:blocks:{platform or 'all'}:{language}{cache_part(profession)}"
 
 
 def block_sale(block):
@@ -94,11 +96,14 @@ def block_status(block, page, items_count):
 
 
 def draft_snapshot(page):
-    """The current (draft) state of the page in the shape "publish" stores."""
-    return {
-        "rules": {name: getattr(page, name) for name in RULE_FIELDS},
-        "blocks": list(HomeBlock.objects.order_by("position", "id").values(*SNAPSHOT_FIELDS)),
-    }
+    """The current (draft) state of the page in the shape "publish" stores; a block for some professions only has
+    `professions` (ids) too."""
+    blocks = list(HomeBlock.objects.order_by("position", "id").values(*SNAPSHOT_FIELDS))
+    links = HomeBlock.professions.through.objects.order_by("profession_id")
+    for block_id, profession_id in links.values_list("homeblock_id", "profession_id"):
+        block = next(block for block in blocks if block["id"] == block_id)
+        block.setdefault("professions", []).append(profession_id)
+    return {"rules": {name: getattr(page, name) for name in RULE_FIELDS}, "blocks": blocks}
 
 
 def has_changes(page):
@@ -112,7 +117,8 @@ def publish(page, user):
     page.published_at = timezone.now()
     page.published_by = user
     page.save(update_fields=["published_data", "published_at", "published_by", "updated_at"])
-    keys = [layout_cache_key(platform, language) for platform in (None, *PLATFORMS) for language in LANGUAGES]
+    keys = [layout_cache_key(platform, language, profession) for platform in (None, *PLATFORMS)
+            for language in LANGUAGES for profession in (None, *Profession.objects.all())]
     transaction.on_commit(lambda: cache.delete_many(keys))
     return page
 
@@ -123,9 +129,24 @@ def published_page(page):
     """(rules, blocks) of the published version as unsaved model instances; no blocks when nothing is published."""
     data = page.published_data or {}
     rules = HomePage(**{name: value for name, value in data.get("rules", {}).items() if name in RULE_FIELDS})
-    blocks = [HomeBlock(**{name: row[name] for name in SNAPSHOT_FIELDS if name in row})
-              for row in data.get("blocks", [])]
+    blocks = []
+    for row in data.get("blocks", []):
+        block = HomeBlock(**{name: row[name] for name in SNAPSHOT_FIELDS if name in row})
+        block.profession_ids = row.get("professions", [])
+        blocks.append(block)
     return rules, blocks
+
+
+def blocks_for(blocks, profession):
+    """`blocks` of the page for a customer: the ones made for other professions left out, the customer's own ones
+    moved up to the first product row."""
+    blocks = [block for block in blocks
+              if not block.profession_ids or (profession and profession.pk in block.profession_ids)]
+    rows = (*HomeBlock.PRODUCT_TYPES, HomeBlock.ADDS_BRANDS)
+    first_row = next((index for index, block in enumerate(blocks) if block.type in rows), len(blocks))
+    head, rest = blocks[:first_row], blocks[first_row:]
+    return [*head, *(block for block in rest if block.profession_ids),
+            *(block for block in rest if not block.profession_ids)]
 
 
 def published_block(page, pk):
@@ -152,7 +173,7 @@ def block_products(block, rules):
     return products.order_by("-id")
 
 
-def block_content(block, rules, platform=None):
+def block_content(block, rules, platform=None, profession=None):
     """What a published block shows on `platform` (None = any): a dict for the client serializer,
     or None when the block has nothing to show (other channel, source gone / inactive / empty, below the rules)."""
     block_flag, banner_flag = PLATFORMS.get(platform, (None, None))
@@ -176,18 +197,21 @@ def block_content(block, rules, platform=None):
             return None
         return {**content, "products_count": count}
     if block.type == HomeBlock.SLIDER:
-        banners = slider_banners(block).filter(**banner_channel)
+        banners = for_profession(slider_banners(block).filter(**banner_channel), profession, "position", "id")
         return {"banners": banners} if banners else None
     if block.type == HomeBlock.BANNER:
-        banner = Banner.objects.filter(Banner.status_q(Banner.ACTIVE), pk=block.banner_id, **banner_channel).first()
+        banner = for_profession(Banner.objects.filter(
+            Banner.status_q(Banner.ACTIVE), pk=block.banner_id, **banner_channel), profession).first()
         return {"banner": banner} if banner else None
     if block.type == HomeBlock.CATEGORIES:
         categories = ProductCategory.objects.filter(is_active=True).order_by("position", "id")
-        return {"categories": categories} if categories else None
+        return {"categories": linked_first(categories, profession)} if categories else None
     if block.type == HomeBlock.BRANDS:
         brands = Brand.objects.filter(is_visible=True, show_on_home=True).order_by("id")
         return {"brands": brands} if brands else None
     if block.type == HomeBlock.PAGES:
         return {"pages": block.pages} if block.pages else None
-    # content, adds_brands: the client loads them from their own endpoints
+    if block.type == HomeBlock.ADDS_BRANDS:
+        return {} if for_profession(AddsBrands.objects.filter(is_visible=True), profession).exists() else None
+    # content: the client loads it from its own endpoints (like adds_brands)
     return {} if block_counts(block, rules)[0] else None

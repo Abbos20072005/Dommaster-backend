@@ -119,6 +119,9 @@ class Banner(BaseModel):
     content_type = models.ForeignKey(ContentType, blank=True, null=True, on_delete=models.CASCADE)
     object_id = models.PositiveIntegerField(blank=True, null=True)
     content_object = GenericForeignKey("content_type", "object_id")
+    # empty = everybody; else only customers of these professions, before the common ones
+    professions = models.ManyToManyField("authorization.Profession", blank=True, related_name="banners",
+                                         verbose_name="Для каких профессий")
 
     def __str__(self):
         return self.title
@@ -238,12 +241,15 @@ class Notification(BaseModel):
     CONTENT_TOPIC = "buildex_content"
     # who gets it (see `apps/base/audience.py`)
     SEGMENT_ALL, PRO, TASHKENT, BUYERS_30D, ABANDONED_CART = "all", "pro", "tashkent", "buyers_30d", "abandoned_cart"
+    # customers of `profession` who agreed to advertising
+    PROFESSION = "profession"
     SEGMENT_CHOICES = (
         (SEGMENT_ALL, "Все пользователи"),
         (PRO, "PRO клиенты"),
         (TASHKENT, "Город Ташкент"),
         (BUYERS_30D, "Покупали за последние 30 дней"),
         (ABANDONED_CART, "Бросили корзину"),
+        (PROFESSION, "По профессии"),
     )
     PLATFORM_ALL = "all"
     PLATFORM_CHOICES = ((PLATFORM_ALL, "iOS и Android"), *FcmToken.PLATFORM_CHOICES)
@@ -272,6 +278,8 @@ class Notification(BaseModel):
                                 help_text="Экран приложения, например buildex://category/sement")
     segment = models.CharField(max_length=20, choices=SEGMENT_CHOICES, default=SEGMENT_ALL,
                                verbose_name="Сегмент аудитории")
+    profession = models.ForeignKey("authorization.Profession", on_delete=models.PROTECT, blank=True, null=True,
+                                   related_name="notifications", verbose_name="Профессия (сегмент)")
     platform = models.CharField(max_length=10, choices=PLATFORM_CHOICES, default=PLATFORM_ALL,
                                 verbose_name="Платформа")
     quiet_hours = models.BooleanField(default=False, verbose_name="Тихие часы (22:00–09:00 не отправлять)")

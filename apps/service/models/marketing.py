@@ -16,6 +16,9 @@ class AddsBrands(BaseModel):
     brand = models.OneToOneField(to="Brand", on_delete=models.SET_NULL, null=True, verbose_name="Бренд")
     products = models.ManyToManyField(to="Product", verbose_name="Продукты")
     is_visible = models.BooleanField(default=True, verbose_name="Виден")
+    # empty = everybody; else only customers of these professions, before the common ones
+    professions = models.ManyToManyField("authorization.Profession", blank=True, related_name="adds_brands",
+                                         verbose_name="Для каких профессий")
 
     def __str__(self):
         return self.name

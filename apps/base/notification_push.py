@@ -98,13 +98,14 @@ def send_push(notification_id):
         return send_topic_push(notification)
     if notification.is_targeted:
         # the audience as it is now: these customers keep the notification in their list
-        customers = audience.audience_customers(notification.segment, notification.platform)
+        customers = audience.audience_customers(notification.segment, notification.platform,
+                                                 notification.profession)
         NotificationRecipient.objects.bulk_create(
             [NotificationRecipient(notification=notification, customer_id=customer_id)
              for customer_id in customers.values_list("id", flat=True)],
             ignore_conflicts=True, batch_size=2000,
         )
-    devices = audience.audience_devices(notification.segment, notification.platform)
+    devices = audience.audience_devices(notification.segment, notification.platform, notification.profession)
     # the customer's language is not stored anywhere, so the text is in the project default language (ru)
     sent = send_push_to_devices(
         devices.values_list("fcm_token", flat=True),

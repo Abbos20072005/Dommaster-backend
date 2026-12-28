@@ -20,6 +20,8 @@ class IsAuthenticatedMiddleware(MiddlewareMixin):
             "change_password",
             "update_customer_info",
             "change_own_role",
+            "own_profession",
+            "own_profession_skip",
             "addresses_list",
             "address_update",
             "promocode_checker",

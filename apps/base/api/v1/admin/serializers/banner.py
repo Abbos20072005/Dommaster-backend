@@ -2,6 +2,7 @@ from django.db.models import Max
 from rest_framework import serializers
 from rest_framework.fields import empty
 from rest_framework.utils import html
+from apps.authorization.api.v1.admin.serializers import ProfessionTargetMixin
 from apps.base.models import Banner
 from apps.service.models import Brand, Product, ProductBadge, ProductCategory, ProductItemCategory,     ProductSubCategory
 
@@ -52,7 +53,7 @@ class BannerTargetSerializer(serializers.Serializer):
         return {"model": instance._meta.model_name, "id": instance.pk, "name": str(instance)}
 
 
-class BannerSerializer(serializers.ModelSerializer):
+class BannerSerializer(ProfessionTargetMixin, serializers.ModelSerializer):
     code = serializers.CharField(read_only=True)
     status = serializers.ChoiceField(choices=Banner.STATUS_CHOICES, read_only=True)
     target = BannerTargetSerializer(source="content_object", required=False, allow_null=True)
@@ -61,7 +62,8 @@ class BannerSerializer(serializers.ModelSerializer):
         model = Banner
         fields = ("id", "code", "title", "title_uz", "title_ru", *IMAGE_FIELDS, "desktop_image", "mobile_image",
                   "placement", "show_on_site", "show_on_ios", "show_on_android", "link_type", "target", "page", "link",
-                  "starts_at", "ends_at", "position", "is_visible", "status", "created_at", "updated_at")
+                  "starts_at", "ends_at", "position", "is_visible", "professions", "status",
+                  "created_at", "updated_at")
         read_only_fields = ("title", "created_at", "updated_at")
         extra_kwargs = {
             # ru is the default (fallback) language

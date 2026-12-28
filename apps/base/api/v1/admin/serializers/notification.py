@@ -1,6 +1,7 @@
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.fields import empty
+from apps.authorization.api.v1.admin.serializers import ProfessionShortSerializer
 from apps.base.models import Articles, Banner, Notification, Video
 from apps.base.notification_push import push_if_published
 from apps.service.models import Product, ProductBadge, ProductCategory, ProductItemCategory, ProductSubCategory
@@ -24,7 +25,7 @@ LINK_TYPE_TARGET_MODELS = {
     Notification.VIDEO: (Video,),
 }
 LINK_FIELDS = {"link_type", "content_object", "page", "deeplink"}
-AUDIENCE_FIELDS = ("segment", "platform")
+AUDIENCE_FIELDS = ("segment", "platform", "profession")
 SCHEDULE_FIELDS = {"publish_at", "quiet_hours", "is_active"}
 
 
@@ -37,12 +38,14 @@ class NotificationSerializer(serializers.ModelSerializer):
     status = serializers.ChoiceField(choices=Notification.STATUS_CHOICES, read_only=True)
     reads_count = serializers.IntegerField(read_only=True, default=0, help_text="Customers who opened it")
     target = NotificationTargetSerializer(source="content_object", required=False, allow_null=True)
+    profession = ProfessionShortSerializer(required=False, allow_null=True, help_text="segment=profession: whose")
 
     class Meta:
         model = Notification
         fields = ("id", "title", "title_uz", "title_ru", "description", "description_uz",
                   "description_ru", "image", "link_type", "target", "page", "deeplink",
-                  "segment", "platform", "publish_at", "quiet_hours", "is_active", "status", "reads_count",
+                  "segment", "profession", "platform", "publish_at", "quiet_hours", "is_active", "status",
+                  "reads_count",
                   "push_sent_at", "push_devices", "push_to_topic", "created_at", "updated_at")
         read_only_fields = ("title", "description", "push_sent_at", "push_devices", "push_to_topic",
                             "created_at", "updated_at")
@@ -62,6 +65,10 @@ class NotificationSerializer(serializers.ModelSerializer):
                 return attrs[name]
             return getattr(self.instance, name) if self.instance else default
 
+        if current("segment") != Notification.PROFESSION:
+            attrs["profession"] = None
+        elif not current("profession"):
+            raise serializers.ValidationError({"profession": "Required for segment=profession."})
         if self.instance and self.instance.push_sent_at:
             for name in AUDIENCE_FIELDS:
                 if name in attrs and attrs[name] != getattr(self.instance, name):
@@ -126,6 +133,8 @@ class NotificationStatsSerializer(serializers.Serializer):
 
 class NotificationAudienceSerializer(serializers.Serializer):
     segment = serializers.ChoiceField(choices=Notification.SEGMENT_CHOICES)
+    profession = ProfessionShortSerializer(allow_null=True, help_text="segment=profession: one row per profession, "
+                                                                      "only customers with `marketing_consent`")
     customers = serializers.IntegerField(help_text="Customers of the segment right now")
     devices = serializers.IntegerField(help_text="Their devices with a push token (platform=all)")
     devices_ios = serializers.IntegerField(help_text="platform=ios")

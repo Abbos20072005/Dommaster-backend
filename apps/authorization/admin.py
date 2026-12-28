@@ -1,8 +1,8 @@
 from django.contrib import admin
 from .models import Customer, OTP, FcmToken, CustomerAddresses, PasswordResetToken, StaffProfile, TelegramLink, \
-    TelegramLinkToken, CustomerRoleChange
+    TelegramLinkToken, CustomerRoleChange, CustomerProfessionChange, Profession, ProfessionCategory
 from django.contrib.auth.hashers import make_password
-from unfold.admin import ModelAdmin
+from unfold.admin import ModelAdmin, TabularInline
 from apps.base.admin_actions import mark_verified, mark_unverified, mark_default, get_model_fields
 
 
@@ -13,7 +13,8 @@ class CustomerAdmin(ModelAdmin):
     search_fields = ('full_name', 'phone_number', 'email')
     list_filter = ('verified', 'role', 'created_at')
     # role prorab = PRO: granted / revoked only through the admin API, which keeps the history
-    readonly_fields = ('role',)
+    readonly_fields = ('role', 'profession', 'profession_source', 'profession_platform', 'profession_set_at',
+                       'profession_skips', 'profession_skipped_at')
     date_hierarchy = "created_at"
     actions = [mark_verified, mark_unverified]
 
@@ -92,6 +93,25 @@ class StaffProfileAdmin(ModelAdmin):
     autocomplete_fields = ("user", "created_by")
 
 
+class ProfessionCategoryInline(TabularInline):
+    model = ProfessionCategory
+    extra = 0
+
+
+@admin.register(Profession)
+class ProfessionAdmin(ModelAdmin):
+    list_display = ("id", "code", "name", "position", "is_active")
+    list_display_links = ("id", "code")
+    search_fields = ("code", "name_ru", "name_uz")
+    inlines = [ProfessionCategoryInline]
+
+    def get_readonly_fields(self, request, obj=None):
+        return ("code",) if obj else ()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(CustomerRoleChange)
 class CustomerRoleChangeAdmin(ModelAdmin):
     list_display = get_model_fields(CustomerRoleChange)
@@ -107,3 +127,10 @@ class CustomerRoleChangeAdmin(ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(CustomerProfessionChange)
+class CustomerProfessionChangeAdmin(CustomerRoleChangeAdmin):
+    list_display = get_model_fields(CustomerProfessionChange)
+    search_fields = ("customer__full_name", "customer__phone_number")
+    list_filter = ("new_profession", "source", "created_at")

@@ -116,3 +116,7 @@ Allaqachon o'chirilganni qayta `DELETE` → `204`, hech narsa o'zgarmaydi.
 - **Murojaatlar / tiketlar** (`/tickets/`): tiket tizimi yo'q, tab avvalgidek `GET chats/?customer=<id>`.
 - **Rozilik** (push / sms / email): saqlanmaydi, maydon qaytmaydi.
 - Telefon faqat `customers/` javoblarida maskalanadi: `orders/`, `chats/` va boshqalarda mijoz telefoni to'liq.
+
+## Kasb
+
+Filter `?profession=<code>,..|none`, kartochkada `profession` va `profession_*`, `marketing_consent` maydonlari, tarix `customers/<id>/profession-history/`. To'liq: [professions.md](professions.md).

@@ -12,7 +12,8 @@ from ..serializers import NotificationAudienceSerializer, NotificationSerializer
 
 
 class NotificationViewSet(AdminModelViewSet):
-    queryset = Notification.objects.annotate(reads_count=Count("reads")).prefetch_related("content_object")
+    queryset = Notification.objects.annotate(reads_count=Count("reads")).select_related("profession") \
+        .prefetch_related("content_object")
     serializer_class = NotificationSerializer
     filterset_class = NotificationFilter
     search_fields = ("title_ru", "title_uz", "description_ru", "description_uz",

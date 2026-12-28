@@ -1,5 +1,6 @@
 from django.db import transaction
 from rest_framework import serializers
+from apps.authorization.api.v1.admin.serializers import ProfessionTargetMixin
 from apps.service.models import AddsBrands, Product
 from utils.admin_serializers import RelationSerializer
 from .product import ProductBrandSerializer
@@ -24,7 +25,7 @@ class AddsBrandsListSerializer(serializers.ModelSerializer):
                   "products_count", "is_visible", "created_at", "updated_at")
 
 
-class AddsBrandsSerializer(serializers.ModelSerializer):
+class AddsBrandsSerializer(ProfessionTargetMixin, serializers.ModelSerializer):
     brand = ProductBrandSerializer(required=False, allow_null=True)
     # the sent list replaces the block's products
     products = AddsBrandsProductSerializer(many=True, allow_empty=False)
@@ -33,7 +34,7 @@ class AddsBrandsSerializer(serializers.ModelSerializer):
         model = AddsBrands
         fields = ("id", "name", "name_uz", "name_ru", "title", "title_uz", "title_ru",
                   "description", "description_uz", "description_ru", "brand", "products",
-                  "is_visible", "created_at", "updated_at")
+                  "is_visible", "professions", "created_at", "updated_at")
         read_only_fields = ("name", "title", "description", "created_at", "updated_at")
         extra_kwargs = {"name_ru": REQUIRED, "title_ru": REQUIRED, "description_ru": REQUIRED}
 

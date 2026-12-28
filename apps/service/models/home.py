@@ -66,6 +66,9 @@ class HomeBlock(BaseModel):
     days = models.PositiveIntegerField(null=True, blank=True, verbose_name="Новые товары: за сколько дней")
     # pages: [{"title_uz", "title_ru", "path"}]
     pages = models.JSONField(default=list, blank=True, verbose_name="Страницы")
+    # empty = everybody; else only customers of these professions, before the common ones
+    professions = models.ManyToManyField("authorization.Profession", blank=True, related_name="home_blocks",
+                                         verbose_name="Для каких профессий")
 
     def __str__(self):
         return self.title
