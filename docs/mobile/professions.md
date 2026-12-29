@@ -8,7 +8,7 @@ Rasul (sayt) va Dilshodbek (ilova) uchun. Mijoz kasbini tanlaydi, bosh sahifada 
 | POST | `/api/v1/auth/customer/profession/` | ha | tanlash / almashtirish |
 | DELETE | `/api/v1/auth/customer/profession/` | ha | olib tashlash |
 | POST | `/api/v1/auth/customer/profession/skip/` | ha | «O'tkazib yuborish» |
-| GET | `/api/v1/auth/me/` | ha | profil: yangi `profession`, `ask_profession`, `marketing_consent` |
+| GET | `/api/v1/auth/auth/me/` | ha | profil: yangi `profession`, `ask_profession`, `marketing_consent` |
 | PATCH | `/api/v1/auth/customer/update/` | ha | `marketing_consent` ni yozadi |
 
 Tokensiz so'rov → 401.
@@ -74,7 +74,7 @@ Javob (tanlash, o'chirish va skip — uchalasida bir xil: yangilangan profil):
 
 ## Qachon so'rash: `ask_profession`
 
-Server o'zi hisoblaydi, front hech narsa saqlamaydi: `auth/me/` da `ask_profession: true` bo'lsa so'rang.
+Server o'zi hisoblaydi, front hech narsa saqlamaydi: `auth/auth/me/` da `ask_profession: true` bo'lsa so'rang.
 
 | Holat | `ask_profession` |
 |---|---|
@@ -104,9 +104,13 @@ Token bilan so'ralganda javob mijoz kasbiga qarab tuziladi. Javob shakli o'zgarm
 
 `PATCH /api/v1/auth/customer/update/` `{"marketing_consent": true}` → profil. Default `false`. Kasb bo'yicha push **faqat** `marketing_consent: true` mijozlarga boradi, hozir uni hech kim yubormaydi, ya'ni front qo'shmaguncha bunday push hech kimga bormaydi.
 
+## Akkaunt o'chirilganda
+
+Mijoz akkauntini o'chirsa (yoki admin o'chirsa), kasbi, tanlangan joyi / platformasi / sanasi, o'tkazib yuborishlar soni va kasb o'zgarishlari tarixi ham o'chadi. Front alohida so'rov yubormaydi. O'sha raqam bilan qayta kirgan mijoz yangi akkaunt oladi va undan kasb qaytadan so'raladi.
+
 ## Frontda qilinadigan ishlar
 
-1. Kirgandan keyin va buyurtma yaratilgandan keyin `auth/me/` ni o'qing; `ask_profession: true` bo'lsa «Siz kimsiz?» oynasini ko'rsating.
+1. Kirgandan keyin va buyurtma yaratilgandan keyin `auth/auth/me/` ni o'qing; `ask_profession: true` bo'lsa «Siz kimsiz?» oynasini ko'rsating.
 2. Tanlasa → `POST .../profession/` (`source`: `login` yoki `after_order`), o'tkazsa yoki yopsa → `.../skip/`.
 3. Profilga «Kasbim» qatori: ko'rish, almashtirish (`source: "profile"`), o'chirish.
 4. Kasb o'zgargach `role` ni javobdan yangilang va bosh sahifani qayta yuklang.
