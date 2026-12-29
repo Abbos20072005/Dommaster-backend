@@ -23,7 +23,7 @@ PRO = eski **prorab** (`role` = `prorab`). Yangi maydon yo'q. Rolni endi faqat a
 ## Yangi endpointlar (hammasi token bilan)
 
 Mijoz PRO bo'lmasa, har bir `/pro/` endpoint **403** qaytaradi (`error_code` 34). PRO bo'limini shu bo'yicha
-yashirish mumkin, lekin `auth/me/` dagi `role == "prorab"` bo'yicha yashirish yaxshiroq.
+yashirish mumkin, lekin `auth/auth/me/` dagi `role == "prorab"` bo'yicha yashirish yaxshiroq.
 
 | Endpoint | Nima qiladi |
 | --- | --- |

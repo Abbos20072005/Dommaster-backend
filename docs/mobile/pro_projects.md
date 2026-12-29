@@ -22,13 +22,13 @@ before. `PATCH /api/v1/auth/customer/update/` still ignores `role`; the customer
 
 - `role`: `user` (oddiy) / `prorab` (PRO). `platform` (optional): `site` / `ios` / `android`; without it the
   `X-Platform` header is used — it goes to the history the admin panel shows ("Mijozning o'zi · Ilova").
-- 200 → `result` = the profile, the same shape as `auth/me/` (`id, full_name, phone_number, email, role, avatar`).
+- 200 → `result` = the profile, the same shape as `auth/auth/me/` (`id, full_name, phone_number, email, role, avatar`).
 - the same role as now → 400, `error_code` 5, `detail.role`; an unknown role → 400 (5).
 - at most **3 changes in 24 hours** → the 4th: **429**, `error_code` 53. Changes by the staff don't count.
 - only the signed-in customer's own type can be changed (there is no customer id in the request).
 - the type changes nothing about prices or payment; the projects and their links stay as they are either way.
 
-Tokens issued before the switch keep the old `role` claim — read the type from the answer / `auth/me/`, not from
+Tokens issued before the switch keep the old `role` claim — read the type from the answer / `auth/auth/me/`, not from
 the token.
 
 ## Projects

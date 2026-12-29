@@ -10,7 +10,7 @@ PATCH customer/update/
 ```
 
 - Foydalanuvchi faqat o'z profilini o'zgartiradi — mijoz tokendan olinadi, ID yuborilmaydi.
-- Rasm URL'i `GET auth/me/` va update javobida `avatar` maydonida keladi; rasm yo'q bo'lsa `null`.
+- Rasm URL'i `GET auth/auth/me/` va update javobida `avatar` maydonida keladi; rasm yo'q bo'lsa `null`.
 - Swagger: `/swagger/` → **Auth** → "Update user information".
 
 ---
@@ -72,7 +72,7 @@ Muvaffaqiyatli update → `202 Accepted` + yangilangan profil. `avatar` — to'l
 }
 ```
 
-`GET auth/me/` ham xuddi shu `result` obyektini `200 OK` bilan qaytaradi.
+`GET auth/auth/me/` ham xuddi shu `result` obyektini `200 OK` bilan qaytaradi.
 
 > Rasm almashtirilganda fayl nomi o'zgarishi mumkin (masalan `photo_ZXvP4Zh.jpg`) — URL'ni har doim javobdan oling, keshlashda ham kalit sifatida shu URL'dan foydalaning.
 

@@ -15,7 +15,7 @@ from apps.authorization.models import Customer, CustomerProfessionChange, Custom
 from apps.base import audience
 from apps.base.models import Banner, Notification
 from apps.service import home
-from apps.service.models import AddsBrands, HomeBlock, HomePage, Order, ProductCategory
+from apps.service.models import AddsBrands, Estimate, HomeBlock, HomePage, Order, ProductCategory, Project
 from apps.service.tests import ApiTestCase, make_customer, make_item_category, make_product
 
 ME = "/api/v1/auth/auth/me/"
@@ -133,6 +133,30 @@ class ChooseTests(ProfessionTestCase):
         self.assertIsNone(self.customer.profession_set_at)
         self.assertFalse(CustomerProfessionChange.objects.filter(customer=self.customer).exists())
 
+    def test_both_delete_endpoints_and_no_way_back(self):
+        """The customer's own delete and the panel's; PRO given to a deleted account doesn't bring the profession back."""
+        other = make_customer("+998900000105")
+        self.choose("prorab")
+        self.choose("electrician", client=self.client_for(other))
+        self.assertEqual(self.client_.delete("/api/v1/auth/delete/account/").status_code, 204)
+        self.assertEqual(self.admin.delete(f"{CUSTOMERS}{other.pk}/").status_code, 204)
+        self.admin.post(f"{CUSTOMERS}{other.pk}/role/", {"role": "prorab"}, format="json")
+        for customer in (self.customer, other):
+            customer.refresh_from_db()
+            self.assertEqual((customer.is_deleted, customer.profession, customer.profession_source,
+                              customer.profession_platform, customer.profession_set_at),
+                             (True, None, None, None, None))
+        self.assertFalse(CustomerProfessionChange.objects.exists())
+
+    def test_projects_and_estimates_stay_without_pro(self):
+        self.choose("prorab")
+        project = Project.objects.create(customer=self.customer, name="Uy")
+        estimate = Estimate.objects.create(project=project, name="Tom", position=1)
+        self.assertEqual(self.choose("electrician").json()["result"]["role"], "user")
+        response = self.client_.get(f"/api/v1/pro/projects/{project.pk}/estimates/")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual([row["id"] for row in response.json()["result"]["estimates"]], [estimate.pk])
+
     def test_marketing_consent(self):
         url = "/api/v1/auth/customer/update/"
         self.assertFalse(self.me()["marketing_consent"])
@@ -241,6 +265,17 @@ class HomeTests(ProfessionTestCase):
         self.assertEqual(ids(self.electric, by_profession="true"), [self.pipes.pk, self.electrics.pk, self.tools.pk])
         self.assertEqual(ids(APIClient(), by_profession="true"), common)
         self.assertEqual(ids(self.water, by_profession="true"), common)
+
+    def test_products_and_prices_are_the_same_for_everybody(self):
+        _, item = make_item_category("Wires")
+        for index in range(3):
+            make_product(f"wire {index}", item, 2000 + index)
+        rows = lambda client: [(row["id"], row["price"], row["discount_price"]) for row in
+                               client.get("/api/v1/products/").json()["result"]["content"]]
+        common = rows(APIClient())
+        self.assertEqual(len(common), 4)
+        for client in (self.client_, self.electric, self.water):
+            self.assertEqual(rows(client), common)
 
     def test_main_and_ad_blocks(self):
         for name, professions in (("common", ()), ("electric", (self.electrician,))):

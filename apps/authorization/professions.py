@@ -96,7 +96,10 @@ def set_profession(customer_id, profession, source, channel=None):
 
 
 def follow_role(customer, user=None, channel=ADMIN):
-    """The role was changed on its own (PRO switch, admin panel) -> the profession follows; `customer` is locked."""
+    """The role was changed on its own (PRO switch, admin panel) -> the profession follows; `customer` is locked.
+    A deleted account stays without one: the profession and its history were erased with it."""
+    if customer.is_deleted:
+        return
     source = Source.ADMIN if channel == ADMIN else Source.PROFILE
     if customer.is_pro:
         prorab = Profession.objects.filter(code=Profession.PRORAB).first()

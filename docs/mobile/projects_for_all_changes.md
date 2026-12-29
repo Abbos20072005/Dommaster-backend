@@ -45,7 +45,7 @@ Xatolar:
 
 - Faqat o'z hisobining turi o'zgaradi: so'rovda mijoz id'si yo'q, boshqa mijozni o'zgartirib bo'lmaydi.
 - Tur narx va to'lovga ta'sir qilmaydi. Loyihalar va bog'lanishlar ikkala turda ham saqlanadi.
-- Token ichidagi eski `role` almashtirishdan keyin yangilanmaydi. Turni javobdan yoki `auth/me/` dan o'qing.
+- Token ichidagi eski `role` almashtirishdan keyin yangilanmaydi. Turni javobdan yoki `auth/auth/me/` dan o'qing.
 
 ## Yangi: checkout'da loyiha
 
