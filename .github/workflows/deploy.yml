@@ -1,20 +1,17 @@
-# api.buildex.uz (Dommaster-backend) — main ga push -> dommaster serverga yoyish.
-# Repoda: .github/workflows/deploy.yml
+# api.buildex.uz: image GitHub'da yig'iladi, jonli server faqat tayyor image'ni oladi (BLD-769).
+#   pull request   -> image yig'ilishini tekshiradi, hech qayerga yuklamaydi
+#   main ga push   -> image ghcr.io ga (`production-<sha>`), keyin serverga yoyish
+#   "Run workflow" -> main'da xuddi shunday; boshqa branch'da faqat image (`test-<sha>`), yoyilmaydi
 #
-# GitHub'ning o'z runner'i (ubuntu-latest) SSH orqali serverga ulanadi. CI kaliti serverda
-# `restrict,command="~/bin/buildex-deploy.sh"` bilan cheklangan — u faqat deploy'ni ishga
-# tushira oladi (shell yo'q, boshqa buyruq yo'q). Butun ish serverdagi skriptda:
-#   fetch -> pip (kerak bo'lsa) -> ff merge -> pg_dump + migrate (kerak bo'lsa)
-#   -> collectstatic -> restart 4 servis -> tekshiruv; xatoda orqaga qaytadi.
+# Serverdagi CI kaliti `restrict,command="/usr/local/bin/buildex-ci backend"` bilan cheklangan. Qolgani serverdagi
+# /usr/local/sbin/buildex-deploy da: image'ni olish -> pg_dump + migrate (kerak bo'lsa) -> collectstatic -> restart
+# -> tekshiruv; xatoda oldingi versiyaga qaytadi.
 #
-# Secrets (Settings -> Secrets and variables -> Actions):
-#   DEPLOY_HOST         server IP
-#   DEPLOY_PORT         SSH port
-#   DEPLOY_SSH_KEY      CI private key (butun fayl, BEGIN/END qatorlari bilan)
-#   DEPLOY_KNOWN_HOSTS  serverning host kaliti qatori (MITM'dan himoya)
+# Secrets: DEPLOY_HOST, DEPLOY_PORT, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS.
 name: Deploy
 
 on:
+  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
@@ -24,16 +21,48 @@ on:
         type: boolean
         default: false
 
-concurrency:
-  group: deploy-buildex-backend
-  cancel-in-progress: false
+permissions:
+  contents: read
 
 jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Nomi
+        id: name
+        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY,,}:${{ github.ref == 'refs/heads/main' && 'production' || 'test' }}-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+      - name: ghcr.io ga kirish
+        if: github.event_name != 'pull_request'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      # kesh: requirements.txt o'zgarmasa kutubxonalar qatlami ham o'zgarmaydi, server faqat kodni yuklab oladi
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.name.outputs.ref }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          provenance: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
   deploy:
+    needs: image
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    concurrency:
+      group: deploy-buildex-backend
+      cancel-in-progress: false
     steps:
-      - name: Yoyish (dommaster)
+      - name: Yoyish (enapp)
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
@@ -50,7 +79,7 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
 
-          # Ulanish uzilsa ham serverdagi deploy oxirigacha ishlaydi (setsid) — log: ~/logs/buildex-deploy/
+          # Ulanish uzilsa ham serverdagi deploy oxirigacha ishlaydi (setsid), log: /var/log/buildex-deploy/
           ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" \
             -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=20 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
